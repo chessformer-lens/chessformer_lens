@@ -468,6 +468,7 @@ class ModelAdapter(ABC):
     Attributes a loaded adapter sets:
       name, caps, arch, vocab, model (an eval-mode nn.Module), device,
       cfg / spec (namespaces older code reads; `arch.legacy_cfg()` builds them)
+      information (optional: {"trained_on", "predicts", "architecture"} in shorthand)
 
     Hook names (keys of `hook_modules`), as the cache and every plot use them:
       embed_in      the stream entering layer 0

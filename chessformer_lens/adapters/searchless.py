@@ -197,6 +197,10 @@ _NETS = {
                             n_heads=8, size=2011006753, sha256=None),
 }
 _URL = "https://storage.googleapis.com/searchless_chess/checkpoints/"
+# engine.information, the same for all three sizes
+_INFORMATION = {"trained_on": "10M Lichess games, every move scored by Stockfish 16",
+                "predicts": "Stockfish's win probability for one given move",
+                "architecture": "decoder-only over 77 position characters plus one move"}
 _CITATION = ("Ruoss, Delétang, Medapati, Grau-Moya, Wenliang, Catt, Reid, Lewis, Veness, Genewein "
              "(2024). Amortized Planning with Large-Scale Transformers: A Case Study on Chess. "
              "arXiv:2402.04494. Weights CC-BY 4.0, https://github.com/google-deepmind/searchless_chess")
@@ -418,6 +422,7 @@ class SearchlessAdapter(ModelAdapter):
         self.cfg = self.arch.legacy_cfg(device=self.device, history=1)
         self.spec = self.arch.legacy_spec(aliases=())
         self.vocab = PolicyVocab(_all_actions(), frame="absolute")
+        self.information = dict(_INFORMATION)
         self._best = {}            # fen -> the model's best move, uci (the default focal move)
         self._last_q = None        # the last single-position forward's Q vector, for unembed
         self._last_focal_idx = None

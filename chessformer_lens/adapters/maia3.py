@@ -161,6 +161,9 @@ class Maia3Adapter(ModelAdapter):
                              checkpoint=str(cfg.checkpoint_path))
         # exact index <-> UCI mapping used by the released engine
         self.vocab = PolicyVocab(m.utils.get_all_possible_moves())
+        self.information = {"trained_on": "human blitz games on Lichess, Jan 2023 to Jul 2025",
+                            "predicts": "the human's move at a given rating, plus win/draw/loss",
+                            "architecture": "encoder over the 64 squares, GAB attention bias"}
         layers = self.model.transformer.layers
         self._gab = (GabAccess([blk.self_attn for blk in layers], self.model.gab_shared_weight)
                      if getattr(self.model, "gab_shared_weight", None) is not None else None)

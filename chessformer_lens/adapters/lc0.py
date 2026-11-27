@@ -636,27 +636,34 @@ class Lc0Vocab(PolicyVocab):
 # policytune-332 (BT4 fine-tuned for a better policy), and T82, the smaller net of
 # the generation before BT4. A file is recognised by its exact size, so a renamed
 # copy still says which net it is.
+# `trained_on` is each net's line of engine.information; the two below are the same for every Leela.
+_LEELA_PREDICTS = "the search's move distribution, the game's result, moves left"
+_LEELA_ARCHITECTURE = "encoder over the 64 squares, smolgen attention bias"
 _LC0_NETS = {
     "bt4": dict(
         display_name="Leela BT4", file="BT4-1024x15x32h-swa-6147500.pb.gz",
         url="https://storage.lczero.org/files/networks-contrib/big-transformers/"
             "BT4-1024x15x32h-swa-6147500.pb.gz",
-        size=335897546, sha256="66e6c1b5308c34230801dc171df580d7a66ec916dc2211246a485ef8e545c67e"),
+        size=335897546, sha256="66e6c1b5308c34230801dc171df580d7a66ec916dc2211246a485ef8e545c67e",
+        trained_on="T80 self-play games, as a fixed set (supervised)"),
     "bt4-332": dict(
         display_name="Leela BT4 policytune-332",
         file="BT4-1024x15x32h-swa-6147500-policytune-332.pb.gz",
         url="https://storage.lczero.org/files/networks-contrib/"
             "BT4-1024x15x32h-swa-6147500-policytune-332.pb.gz",
         size=382645315,
-        sha256="e6ada9d6c4a769bfab3aa0848d82caeb809aa45f83e6c605fc58a31d21bdd618"),
+        sha256="e6ada9d6c4a769bfab3aa0848d82caeb809aa45f83e6c605fc58a31d21bdd618",
+        trained_on="BT4, then fine-tuned for a better policy"),
     "t82": dict(
         display_name="Leela T82", file="768x15x24h-t82-swa-7464000.pb.gz",
         url="https://storage.lczero.org/files/768x15x24h-t82-swa-7464000.pb.gz",
-        size=170339855, sha256="98c8e077647092b7645c683bc60ca0c888b4904d9981a63a70ac47b0c4501b88"),
+        size=170339855, sha256="98c8e077647092b7645c683bc60ca0c888b4904d9981a63a70ac47b0c4501b88",
+        trained_on="Leela self-play games, the T80 run"),
     "bt3": dict(
         display_name="Leela BT3", file="BT3-768x15x24h-swa-2790000.pb.gz",
         url="https://storage.lczero.org/files/networks-contrib/BT3-768x15x24h-swa-2790000.pb.gz",
-        size=190937780, sha256="e3067757d1fc2dfc66947b21d15ace0cedf4c54254fc1de83d77c378a3e8b8e1"),
+        size=190937780, sha256="e3067757d1fc2dfc66947b21d15ace0cedf4c54254fc1de83d77c378a3e8b8e1",
+        trained_on="T80 self-play games"),
 }
 _LEELA_SUFFIXES = (".pb.gz", ".pb", ".onnx")     # lc0's own weights file, or an ONNX export
 _LEELA_ALIASES = {"bt4": "bt4", "leela-bt4": "bt4", "lc0-bt4": "bt4", "leela": "bt4",
@@ -830,6 +837,12 @@ class Lc0Adapter(ModelAdapter):
                              d_mlp=int(round(mc.dim_vit * mc.mlp_ratio)), name=f"lc0-{name}",
                              display_name=display_name, checkpoint=str(checkpoint_path))
         self.vocab = Lc0Vocab(_leela_all_moves())
+        if net is not None:
+            trained_on = _LC0_NETS[net]["trained_on"]
+        else:
+            trained_on = "not recorded: not one of the official nets"
+        self.information = {"trained_on": trained_on, "predicts": _LEELA_PREDICTS,
+                            "architecture": _LEELA_ARCHITECTURE}
         layers = self.model.transformer.layers
         self._gab = GabAccess([blk.self_attn for blk in layers], self.model.gab_shared_weight)
         return self

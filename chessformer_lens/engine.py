@@ -169,7 +169,9 @@ class ChessformerEngine:
       has_conditioning    the rating pair is a real input (Maia-3) or ignored (BT4)
       has_generated_bias  attention carries a generated square-pair bias
                           (GAB / smolgen), so the gab_* methods work
-      has_mlh             evaluate() carries a moves-left estimate"""
+      has_mlh             evaluate() carries a moves-left estimate
+      information         what the model is, in shorthand: trained_on, predicts,
+                          architecture, size"""
 
     def __init__(self, adapter: ModelAdapter | str | None = None, activation_dir="activations",
                  *, alias: str | None = None, **load_kwargs):
@@ -197,6 +199,12 @@ class ChessformerEngine:
         self.all_moves = self.vocab.moves
         self.all_moves_dict = self.vocab.index_of
         self.idx_to_move = {i: m for m, i in self.all_moves_dict.items()}
+
+        # the adapter's shorthand, plus the size read off the loaded model
+        self.information = dict(getattr(adapter, "information", None) or {})
+        n_params = sum(p.numel() for p in self.model.parameters())
+        self.information["size"] = (f"{self.arch.n_layers} layers × {self.arch.d_model}, {self.arch.n_heads} heads, "
+                                    f"{n_params / 1e6:.0f}M parameters")
 
         # Not created here: `save_activations` makes it on first write, so
         # importing the engine in a notebook leaves no directory behind.
