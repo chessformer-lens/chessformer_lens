@@ -62,6 +62,7 @@ app in `bridge.py` / `app.py` / `ui.py` (and `web.py`, in a browser).
 - `depth_points`: the readout points as `[{label, kind}]`, the x axis in every
   depth plot.
 - `readout_points`: the same as `[(hook_name, label)]`.
+- `information`: dict of information including training set, architecture, size
 - `move_tokens`: each move's from- and to-square tokens, concatenated, at every
   readout point, for probes.
 - `move_logit_lens`: one move's depth curve: logit, probability, and rank at
