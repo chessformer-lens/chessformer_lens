@@ -33,6 +33,23 @@ INDEX_HTML = r"""<!DOCTYPE html>
     --head:44px;    /* height of the header bar */
     --side:940px;   /* width the three columns beside the board need */
   }
+  /* the light theme (the header's Light / Dark button, setLight) */
+  html.light{--bg:#f3f4f6; --panel:#ffffff; --panel2:#f1f3f6; --line:#d5dae2; --chart-bg:#f8f9fb;
+    --text:#1b2130; --muted:#5f6b7c; --accent:#2f6fde; --accent2:#1f9d55;
+    --sq-light:#eceff4; --sq-dark:#9aa7b8; --win:#3fae68; --loss:#d9535f}
+  html.light button.primary, html.light .chip.active{color:#fff}
+  html.light .drawer{box-shadow:0 -8px 30px rgba(20,30,50,.12)}
+  html.light #board, html.light #tip{box-shadow:0 6px 24px rgba(20,30,50,.18)}
+  html.light .attboard, html.light .nrow canvas{background:#fff}
+  html.light .wdl .d{background:#b9c0cb;color:#1b2130}
+  html.light .legbar.div{background:linear-gradient(90deg, rgb(64,132,234), #fff, rgb(244,134,58))}
+  html.light svg [stroke="#262c37"], html.light svg [stroke="#3a4252"]{stroke:#d5dae2}
+  html.light svg [fill="#262c37"]{fill:#e3e7ee}
+  html.light svg [fill="#3a4252"]{fill:#b9c0cb}
+  html.light #ablgrid .agc.cell.excl{background:repeating-linear-gradient(45deg,#eef0f4,#eef0f4 3px,#e0e4ea 3px,#e0e4ea 6px)}
+  html.light #promo, html.light #loading, html.light #picker, html.light #guide{background:rgba(240,242,246,.85)}
+  html.light #gameover{background:rgba(255,255,255,.92)}
+  html.light .attcoord{color:rgba(20,24,30,.75);text-shadow:0 0 2px rgba(255,255,255,.9)}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}
@@ -435,6 +452,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <a href="https://arxiv.org/abs/2609.23917" target="_blank" rel="noopener">Paper</a>
     <a href="https://github.com/chessformer-lens/chessformer_lens" target="_blank" rel="noopener">GitHub</a>
     <button id="guidebtn" title="how to use the app">Guide</button>
+    <button id="lightbtn" title="switch between the light and the dark theme">Light</button>
     <button id="simplebtn" title="hide the interpretability panels and just play">Simple Play</button>
   </nav>
 </header>
@@ -635,7 +653,8 @@ function pieceImg(sym){ const i=document.createElement('img');
 
 let API=null, cur=null, orient='white', sel=null, busy=false;
 let elo=1500, temp=1, pendingPromo=null, MODEL_INFO=null, setupMode=false;
-let simple=false;      // simple play: the interp panels are hidden and never asked for (see setSimple)
+let simple=false;
+let light=false;       // the light theme (see setLight)      // simple play: the interp panels are hidden and never asked for (see setSimple)
 // false for a model whose tokens are not the 64 squares: the board panels
 // (attention, neuron activation, carrier footprints) show a notice instead
 let IS_BOARD=true;
@@ -1615,7 +1634,7 @@ function viridis(t){
 }
 // --- attention colormaps ---
 function lerp3(a,b,t){return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;}
-function divmap(v){ const mid=[24,28,36], blue=[64,132,234], orange=[244,134,58]; return lerp3(mid, v<0?blue:orange, Math.min(1,Math.abs(v))); }
+function divmap(v){ const mid=light?[255,255,255]:[24,28,36], blue=[64,132,234], orange=[244,134,58]; return lerp3(mid, v<0?blue:orange, Math.min(1,Math.abs(v))); }
 
 function fillAttCells(el){          // 64 heat cells; click = set query
   for(let idx=0;idx<64;idx++){
@@ -2129,6 +2148,19 @@ function setSimple(on){
   fitLayout();
 }
 $('simplebtn').onclick=()=>setSimple(!simple);
+
+/* the light theme: a class on <html> that swaps the colour variables, remembered between visits */
+function setLight(on){
+  light=!!on;
+  document.documentElement.classList.toggle('light', light);
+  $('lightbtn').textContent = light ? 'Dark' : 'Light';
+  try{ localStorage.setItem('theme', light ? 'light' : 'dark'); }catch(e){}
+  renderAttention(); renderNeuron();       // the signed heatmaps are painted in JS
+  if(mlGrid) renderAblGrid(mlGrid);
+  if(mlNeu) renderNeurons(mlNeu);
+}
+$('lightbtn').onclick=()=>setLight(!light);
+try{ if(localStorage.getItem('theme')==='light') setLight(true); }catch(e){}
 $('guideclose').onclick=()=>{ $('guide').style.display='none'; };
 $('guide').onclick=e=>{ if(e.target.id==='guide') $('guide').style.display='none'; };
 
@@ -2339,7 +2371,7 @@ function renderAblGrid(g){
           buildChips('headChips',  info.num_heads ||8, H2, i=>{ attHead=i; updateAttention(); });
           updateAttention();
         })(L,hh);
-      } else d.style.background='#10141b';
+      } else d.style.background='var(--chart-bg)';
       el.appendChild(d);
     }
   }

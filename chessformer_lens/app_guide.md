@@ -5,7 +5,7 @@ Each model here is a neural network that looks at one chess position and, in a s
 
 Inside, the position is 64 tokens, one per square. They pass through a stack of layers, and each layer has two parts: `attention heads`, where every square gathers information from the other squares (like a knight's square looking at the squares it attacks), and an `MLP` of many `neurons` that is trained to perform some sort of calculations per token. Each part adds its contribution to a running vector per square, the `residual stream`, until at the end a policy head reads the moves off that stream. A move's `logit` is its raw score before the scores are turned into probabilities.
 
-This app takes that whole process apart and let's you play around with the internals. Hover a `?` for what the panel beside it shows. If you would just like to play against a specific model without the internals, click `Simple Play`.
+This app takes that whole process apart and let's you play around with the internals. Hover a `?` for what the panel beside it shows. If you would just like to play against a specific model without the internals, click `Simple Play`. `Light` switches to a light theme.
 
 **Play or Set up a Position**
 Click to move your pieces. Select an Elo for the engine (Maia-3 is created to mimic how HUMANS play at that strength, with all of our innate biases)
