@@ -39,9 +39,9 @@ pip install -r requirements.txt
 ![A knight-fork position's move report](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/Screenshot10.png)
 ---
 
-There is wonderful prior chess-interp work, for instance: [McGrath et al.](https://www.pnas.org/doi/10.1073/pnas.2206625119) on AlphaZero concepts, [Jenner et al.](https://arxiv.org/abs/2406.00877) on lookahead in Leela, [Karvonen](https://arxiv.org/abs/2403.15498) on chess-GPT, but there is no general infrastructure for rigorous interpretability work or interactive visualization for these models.
+Prior chess interpretability work includes [McGrath et al.](https://www.pnas.org/doi/10.1073/pnas.2206625119) on AlphaZero concepts, [Jenner et al.](https://arxiv.org/abs/2406.00877) on lookahead in Leela, and [Karvonen](https://arxiv.org/abs/2403.15498) on chess-GPT, but there has been no general infrastructure for rigorous interpretability work or interactive visualization for these models.
  
-Chessformer_lens is built to do both, especially inspired by Neel Nanda's [transformer_lens](https://github.com/TransformerLensOrg/TransformerLens) library.
+`chessformer_lens` provides both, inspired by Neel Nanda's [transformer_lens](https://github.com/TransformerLensOrg/TransformerLens) library.
 
 Chess is unusually suited for AI interpretability because it requires complex and structured reasoning in a compact domain, and it has a hierarchy of human concepts (squares -> threats -> tactics -> strategy) which can provide deep insight into how AI carves features.
 
@@ -55,14 +55,14 @@ This repo's core is **one engine** with **three frontends**:
 - `interp_plot.py`
 - `interp_widget.py`
 
-Users are encouraged to read the user guides for each of these modules which can be found at the top of the respective scripts.
+Each module has a user guide at the top of its script.
 ![Image from paper produced with the library](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/paper_image.png)
 *Image from paper produced with chessformer_lens*
 
 ---
 ## Leela Chess Zero
 
-This is an extremely strong engine that has many many more layers and parameters but the same square-token design as others like Maia-3.
+A much stronger engine with many more layers and parameters, and the same square-token design as Maia-3.
 
 **Weights:** `bt4` (the base BT4 net) or `bt4-332` (its policytune-332 fine-tune) download from [lczero.org](https://lczero.org) on first use into `~/.cache/chessformer_lens`. A path to any lc0 `.pb.gz` works too.
 
@@ -103,7 +103,7 @@ iw.attention_widget(eng, board, 1500,layer=4,head=3)
 
 
 
-To me, the app is the pièce de résistance and usage should be rather intuitive, nonetheless, a detailed guide can be found in [`chessformer_lens/app_guide.md`](https://github.com/chessformer-lens/chessformer_lens/blob/main/chessformer_lens/app_guide.md).
+A detailed guide to the app is in [`chessformer_lens/app_guide.md`](https://github.com/chessformer-lens/chessformer_lens/blob/main/chessformer_lens/app_guide.md).
 
 
 Play a transformer-based chess bot ("chessformer") and watch
@@ -142,7 +142,7 @@ chessformer_lens maia3-5m --simple  # load app in simple mode; no interpretabili
 - `app.py` — app launcher (native window via pywebview); the `chessformer_lens` command is its `main()`.
 - `web.py` — the same app served to a web browser (`chessformer_lens --web`, or `web.serve()` in a notebook).
 
-These come with concise but detailed docstrings.
+Every module is documented with docstrings.
 
 ---
 ### General color guide
@@ -162,11 +162,30 @@ BT4 comes from the Leela Chess Zero project (lczero.org); the smolgen / attentio
 The searchless models come from DeepMind: Ruoss, Delétang, Medapati, Grau-Moya, Wenliang, Catt, Reid, Lewis, Veness, Genewein (2024), "Amortized Planning with Large-Scale Transformers: A Case Study on Chess", arXiv:2402.04494. Their weights are CC-BY 4.0; their tokenizer and move list are ported from the Apache-2.0 code.
 
 
-Maia-3, Leela BT4 and DeepMind's searchless models are supported. The first two treat each square as a token—which allows for beautiful board readable attention patterns. The searchless models output one move's win probability per sequence and have no policy head, so the logit lens (and the depth curves built on it) does not apply to them. The core works through model adapters, so other models can plug in; for models whose stream isn't the 64 squares alone, the board views show a "not available yet" notice for now.
+Maia-3, Leela BT4 and DeepMind's searchless models are supported. The first two treat each square as a token—which makes attention patterns readable directly on the board. The searchless models output one move's win probability per sequence and have no policy head, so the logit lens (and the depth curves built on it) does not apply to them. The core works through model adapters, so other models can plug in; for models whose stream isn't the 64 squares alone, the board views show a "not available yet" notice for now.
 
 
-Please don't hesitate to give me feedback or thoughts by email found at [my personal website](https://davidlitman.com). I hope for this to be a useful and intuitive tool for the community.
+Feedback and bug reports are welcome as GitHub issues or by email (see [my personal website](https://davidlitman.com)).
 
 ---
 ### Citing
-If `chessformer_lens` contributes to published work, a citation is very appreciated and helps others find it! Use GitHub's "Cite this repository" button, or DOI [10.5281/zenodo.21877655](https://doi.org/10.5281/zenodo.21877655).
+If `chessformer_lens` contributes to published work, please cite the paper and the software:
+
+```bibtex
+@article{litman2026depth,
+  title   = {Increasing Skill Level Recruits Deeper Attention Layers in a Frozen Chess Transformer},
+  author  = {Litman, David},
+  journal = {arXiv preprint arXiv:2609.23917},
+  year    = {2026}
+}
+
+@software{litman2026chessformerlens,
+  title  = {chessformer\_lens: an interpretability lens for square-token chess transformers},
+  author = {Litman, David},
+  year   = {2026},
+  doi    = {10.5281/zenodo.21877655},
+  url    = {https://github.com/chessformer-lens/chessformer_lens}
+}
+```
+
+GitHub's "Cite this repository" button gives the same software entry. DOI: [10.5281/zenodo.21877655](https://doi.org/10.5281/zenodo.21877655).
