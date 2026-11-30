@@ -1,5 +1,5 @@
 ---
-title: chessformer_lens
+title: ChessformerLens
 emoji: ♟️
 colorFrom: blue
 colorTo: gray
@@ -11,9 +11,9 @@ models:
   - UofTCSSLab/Maia3-5M
 ---
 
-# chessformer_lens
+# ChessformerLens
 
-The chessformer_lens app, running Maia-3 5M on a CPU. Play moves on the board and see the model's attention, its move choice at each depth, and what changes when a head or neuron is ablated.
+The ChessformerLens app, running Maia-3 5M on a CPU. Play moves on the board and see the model's attention, its move choice at each depth, and what changes when a head or neuron is ablated.
 
 The library, the larger models (Leela BT4, DeepMind's searchless nets) and the install steps are on GitHub: https://github.com/chessformer-lens/chessformer_lens
 

@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use chessformer_lens in your research, please cite it."
-title: "chessformer_lens: an interpretability lens for square-token chess transformers"
+message: "If you use ChessformerLens in your research, please cite it."
+title: "ChessformerLens: an interpretability lens for square-token chess transformers"
 authors:
   - family-names: Litman
     given-names: David

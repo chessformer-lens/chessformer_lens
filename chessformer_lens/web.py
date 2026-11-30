@@ -234,7 +234,7 @@ def serve(alias=None, *, engine=None, host="127.0.0.1", port=0, open_browser=Tru
         # the iframe would squeeze the app into a cell. The link is a display, not stdout.
         with contextlib.redirect_stdout(io.StringIO()):
             output.serve_kernel_port_as_window(server.server_port, path="/",
-                                               anchor_text="Open the chessformer_lens app")
+                                               anchor_text="Open the ChessformerLens app")
     elif open_browser:
         webbrowser.open(server.url)
     if not block:

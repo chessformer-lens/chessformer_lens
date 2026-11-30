@@ -1,4 +1,4 @@
-# chessformer_lens
+# ChessformerLens
 
 #### A Library for Mechanistic Interpretability of Transformer-Based Chess Models. 
 Created by [David Litman](https://davidlitman.com).
@@ -45,7 +45,7 @@ pip install -r requirements.txt
 
 Prior chess interpretability work includes [McGrath et al.](https://www.pnas.org/doi/10.1073/pnas.2206625119) on AlphaZero concepts, [Jenner et al.](https://arxiv.org/abs/2406.00877) on lookahead in Leela, and [Karvonen](https://arxiv.org/abs/2403.15498) on chess-GPT, but there has been no general infrastructure for rigorous interpretability work or interactive visualization for these models.
  
-`chessformer_lens` provides both, inspired by Neel Nanda's [transformer_lens](https://github.com/TransformerLensOrg/TransformerLens) library.
+ChessformerLens provides both, inspired by Neel Nanda's [transformer_lens](https://github.com/TransformerLensOrg/TransformerLens) library.
 
 Chess is unusually suited for AI interpretability because it requires complex and structured reasoning in a compact domain, and it has a hierarchy of human concepts (*squares --> threats --> tactics --> strategy*) which can provide deep insight into how AI carves features.
 
@@ -138,7 +138,7 @@ Feedback and bug reports are welcome as GitHub issues or by email (see [my perso
 
 ---
 ### Citing
-If `chessformer_lens` contributes to published work, please cite the paper and the software:
+If ChessformerLens contributes to published work, please cite the paper and the software:
 
 ```bibtex
 @article{litman2026depth,
@@ -149,7 +149,7 @@ If `chessformer_lens` contributes to published work, please cite the paper and t
 }
 
 @software{litman2026chessformerlens,
-  title  = {chessformer\_lens: an interpretability lens for square-token chess transformers},
+  title  = {ChessformerLens: an interpretability lens for square-token chess transformers},
   author = {Litman, David},
   year   = {2026},
   doi    = {10.5281/zenodo.21877655},

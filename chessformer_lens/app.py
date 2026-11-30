@@ -13,7 +13,7 @@ from .ui import INDEX_HTML
 
 
 def _args():
-    ap = argparse.ArgumentParser(description="The chessformer_lens app")
+    ap = argparse.ArgumentParser(description="The ChessformerLens app")
     ap.add_argument("model", nargs="?", default=None,
                     help="engine alias, e.g. bt4 or maia3-23m, or a path to an lc0 "
                          "network (.pb.gz); see --list. Overrides $CHESSFORMER_MODEL. "
@@ -85,7 +85,7 @@ def main():
     except Exception:
         pass
     webview.create_window(
-        "chessformer_lens",
+        "ChessformerLens",
         html=INDEX_HTML,
         js_api=api,
         width=width, height=height, min_size=(1400, 780),

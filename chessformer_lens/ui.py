@@ -11,7 +11,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>chessformer_lens</title>
+<title>ChessformerLens</title>
 <style>
   /* Pitch-black neutrals — the app's original scheme, restored 2026-08 after a
      brief lighter run (see interp_plot.py, which still carries the lifted set
@@ -31,9 +31,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     --dock:128px;   /* height of the always-visible peek of the bottom drawer */
     --head:44px;    /* height of the header bar */
-    --side:730px;   /* width the columns beside the board need (more with the neuron panel open) */
+    --side:940px;   /* width the three columns beside the board need */
   }
-  body.neurons{--side:962px}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}
@@ -61,14 +60,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .left{display:flex;flex-direction:column;gap:10px}
   .right{flex:1 1 280px;display:flex;flex-direction:column;gap:12px;min-width:250px;max-width:400px;height:100%}
   .arch{flex:1 1 350px;min-width:350px;max-width:440px;display:flex;flex-direction:column;height:100%}
-  /* the neuron panel is hidden until its button asks for it (setNeurons) */
-  .neur{flex:0 0 214px;display:none;flex-direction:column;height:100%}
-  body.neurons .neur{display:flex}
+  .neur{flex:0 0 232px;display:flex;flex-direction:column;height:100%}
 
   /* the header bar: the name, the loaded model as a badge, links */
   .topbar{display:flex;align-items:center;gap:14px;height:var(--head);padding:0 20px;
     border-bottom:1px solid var(--line);white-space:nowrap}
-  h1{font-size:16px;font-weight:600;margin:0;font-family:var(--mono)}
+  h1{font-size:16px;font-weight:600;margin:0}
   .sub{font-size:11px;color:var(--muted)}
   /* the badge gives way with an ellipsis in a narrow window (its full text is the tooltip) */
   #modelinfo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted);
@@ -138,8 +135,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
   /* a heading with its "?" and buttons on the same row */
   .hrow{display:flex;align-items:center;gap:6px;margin-bottom:10px}
   .hrow h2{margin:0}
-  .hrow button{margin-left:auto}
-  #neurbtn.on{border-color:var(--abl);color:var(--abl)}    /* a neuron ablation is on in the hidden panel */
 
   /* elo slider */
   .elorow{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
@@ -436,7 +431,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 </head>
 <body>
 <header class="topbar">
-  <h1>chessformer_lens</h1>
+  <h1>ChessformerLens</h1>
   <div id="modelinfo">loading model…</div>
   <nav class="hbtns">
     <a href="https://arxiv.org/abs/2609.23917" target="_blank" rel="noopener">Paper</a>
@@ -520,8 +515,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
   <div class="arch">
     <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto">
-      <div class="hrow"><h2>Live attention · this position</h2><span class="help" data-tip="Click a square to set the query. A query's 64 weights (one per key square) sum to 1.">?</span>
-        <button id="neurbtn" title="show the neuron panel beside this one">Neurons ▸</button></div>
+      <div class="hrow"><h2>Live attention · this position</h2><span class="help" data-tip="Click a square to set the query. A query's 64 weights (one per key square) sum to 1.">?</span></div>
       <div class="attctrls">
         <div class="chiprow"><span class="lbl">Layer</span><div class="chips" id="layerChips"></div></div>
         <div class="chiprow"><span class="lbl">Head</span><div class="chips" id="headChips"></div></div>
@@ -546,8 +540,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
   <div class="neur">
     <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto">
-      <div class="hrow"><h2>Neurons · this position</h2><span class="help" data-tip="Columns are MLP layers, top to bottom is neuron 0 … N−1. Dots are the layer's most active neurons here, and the lit one is the selected neuron (ringed: causal neurons of the analyzed move). Click a dot, click a height, or flip with ◀ ▶.">?</span>
-        <button id="neurhide" title="hide this panel">✕</button></div>
+      <div class="hrow"><h2>Neurons · this position</h2><span class="help" data-tip="Columns are MLP layers, top to bottom is neuron 0 … N−1. Dots are the layer's most active neurons here, and the lit one is the selected neuron (ringed: causal neurons of the analyzed move). Click a dot, click a height, or flip with ◀ ▶.">?</span></div>
       <svg id="netsvg" viewBox="0 0 240 200"></svg>
       <div class="attctrls" style="margin-top:10px">
         <div class="chiprow"><span class="lbl">Layer</span>
@@ -1831,33 +1824,20 @@ function renderNeuron(){
   $('nlabel').textContent=`L${lastNeu.layer}·n${lastNeu.neuron} · activation per square`;
   renderNet();
 }
-/* the panel is hidden until asked for, and then costs two engine calls a position */
-let neurOpen=false;
-function setNeurons(on){
-  neurOpen=!!on;
-  document.body.classList.toggle('neurons', neurOpen);
-  $('neurbtn').style.display = neurOpen ? 'none' : '';
-  window.dispatchEvent(new Event('resize'));     // the board gives the panel its width
-  if(neurOpen) updateNeuron();
-}
-$('neurbtn').onclick=()=>setNeurons(true);
-$('neurhide').onclick=()=>setNeurons(false);
 async function updateNeuron(){
   if(!API || !cur || cur.game_over) return;
   clampNeuron();
-  if(neurOpen || nablOn){               // hidden and not ablating: nothing to draw, so no calls
-    const okey=`${cur.fen}|${elo}`;
-    if(neurOvKey!==okey){
-      try{ const o=await API.neurons_overview(elo); if(o && !o.error){ neurOv=o; neurOvKey=okey; } }
-      catch(e){ console.warn('[lens] neurons_overview failed', e); }
-    }
-    renderNet();
-    if(IS_BOARD){                       // its activation per square: a board to paint
-      try{
-        const d=await API.neuron(elo, nLayer, nIdx);
-        if(d && !d.error){ lastNeu=d; renderNeuron(); }
-      }catch(e){ console.warn('[lens] neuron update failed', e); }
-    }
+  const okey=`${cur.fen}|${elo}`;
+  if(neurOvKey!==okey){
+    try{ const o=await API.neurons_overview(elo); if(o && !o.error){ neurOv=o; neurOvKey=okey; } }
+    catch(e){ console.warn('[lens] neurons_overview failed', e); }
+  }
+  renderNet();
+  if(IS_BOARD){                         // its activation per square: a board to paint
+    try{
+      const d=await API.neuron(elo, nLayer, nIdx);
+      if(d && !d.error){ lastNeu=d; renderNeuron(); }
+    }catch(e){ console.warn('[lens] neuron update failed', e); }
   }
   updateNeuronAblation();
   mpOnNeuron();
@@ -2213,7 +2193,10 @@ function drawMlChart(){
   const bw=sr.width||brc.width||660, avail=brc.bottom-sr.top-4;
   const W=660, HH=Math.round(Math.max(222, Math.min(440, avail>40 ? W*avail/bw : 222)));
   svg.setAttribute('viewBox', `0 0 ${W} ${HH}`);
-  const ML=38, MR=12, MT=16, MB=62, iw=W-ML-MR, ih=HH-MT-MB;
+  // the chart is drawn in a 660-wide box and scaled to its panel, so its text is
+  // sized in that box to come out at 10 px or more on screen, and the margins follow
+  const fs=Math.max(9, 10*W/bw);
+  const ML=Math.max(38, 3.3*fs+6), MR=12, MT=fs+7, MB=2*fs+44, iw=W-ML-MR, ih=HH-MT-MB;
   let lo=Infinity, hi=-Infinity;
   for(const m of series) for(const s of m.steps){ if(s.logit<lo)lo=s.logit; if(s.logit>hi)hi=s.logit; }
   if(B) for(const s of B){ if(s.logit<lo)lo=s.logit; if(s.logit>hi)hi=s.logit; }
@@ -2223,7 +2206,7 @@ function drawMlChart(){
   let h='';
   for(const v of [lo+pad, (lo+hi)/2, hi-pad]){
     h+=`<line x1="${ML}" y1="${Y(v)}" x2="${W-MR}" y2="${Y(v)}" stroke="#262c37"/>`+
-       `<text x="${ML-4}" y="${Y(v)+3}" fill="#8b93a3" font-size="9" text-anchor="end" font-family="monospace">${v.toFixed(1)}</text>`;
+       `<text x="${ML-4}" y="${Y(v)+fs/3}" fill="#8b93a3" font-size="${fs}" text-anchor="end" font-family="monospace">${v.toFixed(1)}</text>`;
   }
   // the snap (first point of the final rank-1 run) only makes sense for a single move
   if(single){
@@ -2231,7 +2214,7 @@ function drawMlChart(){
     if(A[A.length-1].rank===1){ snap=A.length-1; while(snap>0 && A[snap-1].rank===1) snap--; }
     if(snap>0){
       h+=`<line x1="${X(snap)}" y1="${MT}" x2="${X(snap)}" y2="${MT+ih}" stroke="#ff5d6c" stroke-dasharray="4 3"/>`+
-         `<text x="${Math.min(X(snap)+4, W-110)}" y="${MT+10}" fill="#ff5d6c" font-size="9" font-family="monospace">top from ${A[snap].label}</text>`;
+         `<text x="${Math.min(X(snap)+4, W-MR-7.5*fs)}" y="${MT+fs+1}" fill="#ff5d6c" font-size="${fs}" font-family="monospace">top from ${A[snap].label}</text>`;
     }
   }
   const line=(S,color,wd)=>`<polyline fill="none" stroke="${color}" stroke-width="${wd}" points="${S.map((s,i)=>X(i)+','+Y(s.logit)).join(' ')}"/>`;
@@ -2246,16 +2229,16 @@ function drawMlChart(){
   // Depth ticks: emb, aN/mN per layer, enc. Both sub-layers get a tick when they
   // fit; on deep models only the mN (end-of-layer) points are named, so the axis
   // stays readable and still reads one tick per layer.
-  const perStep=iw/Math.max(1,A.length-1), tickAll=perStep>=20;
+  const perStep=iw/Math.max(1,A.length-1), tickAll=perStep>=2.2*fs;
   A.forEach((s,i)=>{
     if(!tickAll && s.kind==='attn') return;
-    h+=`<text x="${X(i)}" y="${MT+ih+14}" fill="#8b93a3" font-size="9" text-anchor="middle" font-family="monospace">${s.label}</text>`;
+    h+=`<text x="${X(i)}" y="${MT+ih+fs+5}" fill="#8b93a3" font-size="${fs}" text-anchor="middle" font-family="monospace">${s.label}</text>`;
   });
   // the model's own top move at each readout point: one segment per run of the
   // same move, colored like the compared move when it is one of them
   if(mlTop && mlTop.length===A.length){
-    const y0=MT+ih+22, sh=14, half=perStep/2, cmap={}; series.forEach(m=>cmap[m.uci]=m.color);
-    h+=`<text x="${ML-4}" y="${y0+10}" fill="#8b93a3" font-size="8" text-anchor="end" font-family="monospace">top</text>`;
+    const y0=MT+ih+fs+13, sh=fs+5, half=perStep/2, cmap={}; series.forEach(m=>cmap[m.uci]=m.color);
+    h+=`<text x="${ML-4}" y="${y0+fs}" fill="#8b93a3" font-size="${fs}" text-anchor="end" font-family="monospace">top</text>`;
     let i=0;
     while(i<A.length){
       let j=i; while(j+1<A.length && mlTop[j+1].uci===mlTop[i].uci) j++;
@@ -2263,12 +2246,12 @@ function drawMlChart(){
       h+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${sh}" rx="2" fill="${col||'#262c37'}" opacity="${col?0.45:1}">`+
          `<title>${A[i].label}${j>i?'–'+A[j].label:''}: top move ${mv.san||mv.uci||'—'}</title></rect>`;
       const lab=mv.san||mv.uci||'';
-      if(lab && (x1-x0) >= lab.length*5.6+4)
-        h+=`<text x="${(x0+x1)/2}" y="${y0+10}" fill="${col||'#8b93a3'}" font-size="8.5" text-anchor="middle" font-family="monospace">${lab}</text>`;
+      if(lab && (x1-x0) >= lab.length*0.62*fs+4)
+        h+=`<text x="${(x0+x1)/2}" y="${y0+fs}" fill="${col||'#8b93a3'}" font-size="${fs}" text-anchor="middle" font-family="monospace">${lab}</text>`;
       i=j+1;
     }
   }
-  if(single && B) h+=`<text x="${W-MR}" y="${MT-4}" font-size="9" text-anchor="end" font-family="monospace"><tspan fill="#6ea8fe">━ ${elo}</tspan> <tspan fill="#7bd88f">━ ${cmpElo}</tspan></text>`;
+  if(single && B) h+=`<text x="${W-MR}" y="${MT-4}" font-size="${fs}" text-anchor="end" font-family="monospace"><tspan fill="#6ea8fe">━ ${elo}</tspan> <tspan fill="#7bd88f">━ ${cmpElo}</tspan></text>`;
   svg.innerHTML=h;
   const pm=series.find(m=>m.uci===mlPrimary)||series[0];
   $('mlhint').textContent = series.length>1 ? 'click a move chip to switch the heads and neurons to it' : 'click more policy moves to compare, up to 4';
@@ -2377,8 +2360,7 @@ function renderNeurons(d){
     row.dataset.l=t.layer; row.dataset.n=t.neuron;
     if(steerHas('neuron', t.layer, t.neuron)) row.classList.add('picked');
     row.onclick=(ev)=>{ if(steerPick || ev.shiftKey){ steerToggle('neuron', t.layer, t.neuron); return; }
-      nLayer=t.layer; nIdx=t.neuron;
-      if(neurOpen) updateNeuron(); else setNeurons(true); };
+      nLayer=t.layer; nIdx=t.neuron; updateNeuron(); };
     el.appendChild(row);
   });
   renderNet();
@@ -2393,9 +2375,10 @@ function renderNet(){
   const svg=$('netsvg'); if(!svg) return;
   const info=MODEL_INFO||{}; const nb=(neurOv&&neurOv.n_layers)||info.num_blocks||8;
   const N=(neurOv&&neurOv.n_neurons)||info.mlp_dim||512;
-  // x: 0–22 index gutter (n0 / nN labels), input squares at 28, layer columns 46–206, outputs at 226
-  const W=240, H=200, top=14, bot=172, left=28, right=220, rows=11;
-  const colX=i=>46+(206-46)*i/Math.max(1,nb-1);
+  // x: 0–28 index gutter (0 and N−1), input squares at 36, layer columns 54–206, outputs at 226
+  const W=240, H=200, top=14, bot=172, left=36, right=220, rows=11, fs=10.5;
+  const colX=i=>54+(206-54)*i/Math.max(1,nb-1);
+  const every=Math.ceil((String(nb-1).length+1.6)*0.6*fs/(colX(1)-colX(0)));    // layer labels that fit side by side
   const rowY=j=>top+(bot-top)*j/Math.max(1,rows-1);
   const yOf=n=>top+(bot-top)*n/Math.max(1,N-1);      // a unit's height = its index / total
   const carriers={}; if(mlNeu) mlNeu.top.forEach(t=>{ carriers[t.layer+':'+t.neuron]=t; });
@@ -2405,15 +2388,15 @@ function renderNet(){
     h+=`<line x1="${colX(L)}" y1="${rowY(j)}" x2="${colX(L+1)}" y2="${rowY(k)}" stroke="#262c37" stroke-width="0.6"/>`;
   [1,2,rows-3,rows-2].forEach(j=>{ h+=`<rect x="${left-3}" y="${rowY(j)-3}" width="6" height="6" fill="none" stroke="#8b93a3" stroke-width="0.8"/>`;
     h+=`<line x1="${left+3}" y1="${rowY(j)}" x2="${colX(0)}" y2="${rowY(j)}" stroke="#262c37" stroke-width="0.6"/>`; });
-  h+=`<text x="${left}" y="${rowY(Math.floor(rows/2))+3}" fill="#8b93a3" font-size="7" text-anchor="middle" font-family="monospace">⋮</text>`;
+  h+=`<text x="${left}" y="${rowY(Math.floor(rows/2))+3}" fill="#8b93a3" font-size="${fs}" text-anchor="middle" font-family="monospace">⋮</text>`;
   [rows*0.38, rows*0.62].forEach(j=>{ h+=`<circle cx="${right+6}" cy="${rowY(j)}" r="3.5" fill="none" stroke="#8b93a3" stroke-width="0.8"/>`;
     h+=`<line x1="${colX(nb-1)}" y1="${rowY(Math.round(j))}" x2="${right+2}" y2="${rowY(j)}" stroke="#262c37" stroke-width="0.6"/>`; });
-  h+=`<text x="${left}" y="${H-8}" fill="#8b93a3" font-size="7" text-anchor="middle" font-family="monospace">in</text>`;
-  h+=`<text x="${right+6}" y="${H-8}" fill="#8b93a3" font-size="7" text-anchor="middle" font-family="monospace">out</text>`;
+  h+=`<text x="${left}" y="${H-8}" fill="#8b93a3" font-size="${fs}" text-anchor="middle" font-family="monospace">in</text>`;
+  h+=`<text x="${right+6}" y="${H-8}" fill="#8b93a3" font-size="${fs}" text-anchor="middle" font-family="monospace">out</text>`;
   // the index axis, in its own gutter left of the input squares
-  h+=`<text x="2" y="${top+2}" fill="#8b93a3" font-size="6" font-family="monospace">n0</text>`;
-  h+=`<text x="2" y="${bot+2}" fill="#8b93a3" font-size="6" font-family="monospace">n${N-1}</text>`;
-  h+=`<line x1="9" y1="${top+6}" x2="9" y2="${bot-6}" stroke="#3a4252" stroke-width="0.6" stroke-dasharray="1.5 2"/>`;
+  h+=`<text x="2" y="${top+4}" fill="#8b93a3" font-size="${fs}" font-family="monospace">0</text>`;
+  h+=`<text x="2" y="${bot+4}" fill="#8b93a3" font-size="${fs}" font-family="monospace">${N-1}</text>`;
+  h+=`<line x1="9" y1="${top+10}" x2="9" y2="${bot-10}" stroke="#3a4252" stroke-width="0.6" stroke-dasharray="1.5 2"/>`;
   // one column per MLP layer, top = unit 0, bottom = unit N-1
   for(let L=0;L<nb;L++){
     const sel=(L===nLayer), units=(neurOv&&neurOv.layers[L])||[];
@@ -2427,15 +2410,15 @@ function renderNet(){
       const car=carriers[L+':'+u.neuron];
       h+=`<circle class="unit" data-l="${L}" data-n="${u.neuron}" cx="${colX(L)}" cy="${yOf(u.neuron)}" r="${sel?3:2.2}" `+
          `fill="${sel?viridis(0.35+0.65*u.peak/m):'#3a4252'}"`+(car?` stroke="${car.est<0?'#6fb3ff':'#f0a35e'}" stroke-width="1.2"`:'')+`>`+
-         `<title>L${L} · n${u.neuron} · peak ${u.peak.toFixed(1)}${car?' · carrier Δ '+(car.est>=0?'+':'')+car.est.toFixed(2):''}</title></circle>`;
+         `<title>L${L} · n${u.neuron} · peak ${u.peak.toFixed(1)}${car?' · causal Δ '+(car.est>=0?'+':'')+car.est.toFixed(2):''}</title></circle>`;
     }
     if(sel){                                               // the lit unit, at index/total
       const u=units.find(x=>x.neuron===nIdx), car=carriers[L+':'+nIdx];
       h+=`<circle class="unit" data-l="${L}" data-n="${nIdx}" cx="${colX(L)}" cy="${yOf(nIdx)}" r="4.2" `+
          `fill="${u?viridis(0.35+0.65*u.peak/m):'#8b93a3'}" stroke="${car?(car.est<0?'#6fb3ff':'#f0a35e'):'#ff5d6c'}" stroke-width="1.6">`+
-         `<title>L${L} · n${nIdx}${u?' · peak '+u.peak.toFixed(1):''}${car?' · carrier Δ '+(car.est>=0?'+':'')+car.est.toFixed(2):''}</title></circle>`;
+         `<title>L${L} · n${nIdx}${u?' · peak '+u.peak.toFixed(1):''}${car?' · causal Δ '+(car.est>=0?'+':'')+car.est.toFixed(2):''}</title></circle>`;
     }
-    h+=`<text x="${colX(L)}" y="${H-8}" fill="${sel?'#6ea8fe':'#8b93a3'}" font-size="6.5" text-anchor="middle" font-family="monospace">${(nb<=8||L%2===0||sel)?'L'+L:''}</text>`;
+    h+=`<text x="${colX(L)}" y="${H-8}" fill="${sel?'#6ea8fe':'#8b93a3'}" font-size="${fs}" text-anchor="middle" font-family="monospace">${(L%every===0||sel)?'L'+L:''}</text>`;
     h+=`</g>`;
   }
   svg.innerHTML=h;
