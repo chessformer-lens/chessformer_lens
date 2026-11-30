@@ -3,13 +3,17 @@
 #### A Library for Mechanistic Interpretability of Transformer-Based Chess Models. 
 Created by [David Litman](https://davidlitman.com).
 
+[![PyPI](https://img.shields.io/pypi/v/chessformer_lens)](https://pypi.org/project/chessformer_lens/)
+[![tests](https://github.com/chessformer-lens/chessformer_lens/actions/workflows/tests.yml/badge.svg)](https://github.com/chessformer-lens/chessformer_lens/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/chessformer-lens/chessformer_lens/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21877655.svg)](https://doi.org/10.5281/zenodo.21877655)
 
 #### **Try the app in your browser, no install needed →** <a href="https://colab.research.google.com/github/chessformer-lens/chessformer_lens/blob/main/notebooks/app_quickstart.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" width="160"></a>
 
 
 
-![The app](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/MainShot.png)
+![The app: analyzing the Opera Game queen sacrifice, opening and steering the head that carries it, then playing the mate](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/demo.gif)
+*Maia-3 23M at rating 2400 finds the Opera Game queen sacrifice, 16. Qb8+. Removing one attention head (layer 2, head 15) makes it miss the move.*
 
 ---
 

@@ -101,6 +101,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .sq.light{background:var(--sq-light)} .sq.dark{background:var(--sq-dark)}
   .sq.lastmove::after{content:"";position:absolute;inset:0;background:var(--hl)}
   .sq.sel{box-shadow:inset 0 0 0 4px var(--sel)}
+  /* game over: the mated king's square in red, and a banner across the board */
+  .sq.mated{background:var(--loss)}
+  #gameover{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;
+    padding:10px 18px;border-radius:10px;background:rgba(14,16,20,.9);border:1px solid var(--line);
+    box-shadow:0 10px 40px rgba(0,0,0,.45);font-size:16px;font-weight:600;white-space:nowrap;pointer-events:none}
   /* random-walk replay: each landing square pops as the move goes down */
   @keyframes walkpop{
     0%{box-shadow:inset 0 0 0 4px var(--accent);}
@@ -229,13 +234,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
   #netsvg .lcol{cursor:pointer}
   #netsvg .unit{cursor:pointer}
   .attset{display:flex;flex-direction:column;gap:12px}
-  /* a short window: the three boards share one row, bottoms aligned, so all of them fit */
-  @media (max-height:840px){
-    .attset{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:10px}
-    .attset>.attpair{flex:2;align-items:flex-end}
-    .attset>div{flex:1;min-width:0}
-    .attset>div:last-child{flex-basis:100%}
-  }
   .attlabel{font-size:11px;color:var(--muted);margin-bottom:4px;text-align:center;font-weight:600}
   .attboard{width:100%;max-width:202px;aspect-ratio:1/1;margin:0 auto;display:grid;
     grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
@@ -452,6 +450,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div id="boardwrap">
       <div id="board"></div>
       <svg id="arrowsvg" viewBox="0 0 640 640" width="640" height="640"></svg>
+      <div id="gameover"></div>
     </div>
     <div class="card" id="movescard">
       <div class="controls">
@@ -672,6 +671,8 @@ document.addEventListener('mouseover', e=>{
   tipTimer=setTimeout(()=>showTip(el), el.classList.contains('help') ? 0 : 400);
 });
 document.addEventListener('mousedown', hideTip);
+// shift+click picks a head or neuron for steering: keep the browser from selecting text with it
+document.addEventListener('mousedown', e=>{ if(e.shiftKey && e.target.closest('#ablgrid,#nrows')) e.preventDefault(); });
 const EXTRA=144;       // 1.5in at 96dpi: how far the side columns run below the board (fitLayout)
 const RAISE=96;        // 1in: how far above the board's bottom edge the opened drawer reaches
 
@@ -1029,6 +1030,11 @@ function renderBoard(){
   const targets = (sel && !setupMode) ? legalTargets(sel) : {};
   // the attention query ring: an interp mark, so not in simple play
   const hlSq = (IS_BOARD && !simple) ? (attQueryReal || null) : null;
+  // checkmate: the side to move is the mated one
+  const mate = cur && cur.game_over && cur.termination==='CHECKMATE';
+  let matedKing=null;
+  if(mate && cur.turn==='white') matedKing='K';
+  else if(mate) matedKing='k';
   for(let row=0;row<8;row++) for(let col=0;col<8;col++){
     const name=sqName(row,col);
     const fileIdx=FILES.indexOf(name[0]), rankNum=+name[1];
@@ -1042,6 +1048,7 @@ function renderBoard(){
     if(cur && (cur.human_to_move || setupMode)) d.classList.add('playable');
     const pc=pieces[name];
     if(pc){ d.appendChild(pieceImg(pc)); }
+    if(pc && pc===matedKing) d.classList.add('mated');
     if(targets[name]){
       const dot=document.createElement('span'); dot.className='dot'; d.appendChild(dot);
       if(pc) d.classList.add('cap');
@@ -1054,6 +1061,12 @@ function renderBoard(){
     board.appendChild(d);
   }
   drawArrow();
+  const banner=$('gameover');
+  if(mate && cur.turn==='white') banner.textContent='Checkmate · Black wins';
+  else if(mate) banner.textContent='Checkmate · White wins';
+  else if(cur && cur.game_over) banner.textContent='Draw · '+(cur.termination||'').toLowerCase().replace(/_/g,' ');
+  if(cur && cur.game_over) banner.style.display='block';
+  else banner.style.display='none';
 }
 
 /* ---- last-move arrow on the SVG overlay above the board ---- */
@@ -2073,7 +2086,7 @@ function showMicroscopeEmpty(){
   mlTop=null; mlTopKey=null;
 }
 function closeMoveLens(){ mlMoves=[]; mlPrimary=null; mlDataB=null;
-  setDrawerOpen(false); markLensedRows(); }
+  setDrawerOpen(false); markLensedRows(); showMicroscopeEmpty(); }
 $('mlclose').onclick=closeMoveLens;
 document.addEventListener('keydown', e=>{
   if(e.key!=='Escape') return;
