@@ -13,7 +13,7 @@ from .ui import INDEX_HTML
 
 
 def _args():
-    ap = argparse.ArgumentParser(description="Chessformer interpretability app")
+    ap = argparse.ArgumentParser(description="The chessformer_lens app")
     ap.add_argument("model", nargs="?", default=None,
                     help="engine alias, e.g. bt4 or maia3-23m, or a path to an lc0 "
                          "network (.pb.gz); see --list. Overrides $CHESSFORMER_MODEL. "
@@ -25,7 +25,7 @@ def _args():
     ap.add_argument("--simple", action="store_true",
                     help="simple play: just the board, the policy and the engine's "
                          "evaluation, with the interpretability panels hidden "
-                         "(the Simple play button in the app toggles this too)")
+                         "(the Simple Play button in the app toggles this too)")
     ap.add_argument("--web", action="store_true",
                     help="serve the app to your web browser instead of opening a window")
     ap.add_argument("--port", type=int, default=0,
@@ -33,7 +33,7 @@ def _args():
     ap.add_argument("--host", default="127.0.0.1",
                     help="with --web: the address to listen on (default 127.0.0.1, this "
                          "machine only). 0.0.0.0 puts the whole app, including loading "
-                         "models, on your network")
+                         "models, on your network, with a board per visitor")
     ap.add_argument("--no-browser", action="store_true",
                     help="with --web: print the address instead of opening a browser")
     return ap.parse_args()
@@ -85,7 +85,7 @@ def main():
     except Exception:
         pass
     webview.create_window(
-        "Chessformer Interpretability App",
+        "chessformer_lens",
         html=INDEX_HTML,
         js_api=api,
         width=width, height=height, min_size=(1400, 780),

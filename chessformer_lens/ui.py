@@ -11,7 +11,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ChessformerLens App</title>
+<title>chessformer_lens</title>
 <style>
   /* Pitch-black neutrals — the app's original scheme, restored 2026-08 after a
      brief lighter run (see interp_plot.py, which still carries the lifted set
@@ -30,11 +30,15 @@ INDEX_HTML = r"""<!DOCTYPE html>
     --ring-out:#ffffff; --ring-in:#18181b;   /* the query lens, as interp_plot draws it: white halo, dark ring */
     --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     --dock:128px;   /* height of the always-visible peek of the bottom drawer */
+    --head:44px;    /* height of the header bar */
+    --side:730px;   /* width the columns beside the board need (more with the neuron panel open) */
   }
+  body.neurons{--side:962px}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}
-  .wrap{display:flex;gap:18px;padding:16px 20px calc(var(--dock) + 8px);height:100%;align-items:flex-start;overflow:hidden;
+  .wrap{display:flex;gap:18px;padding:12px 20px calc(var(--dock) + 8px);height:calc(100% - var(--head));
+    align-items:flex-start;justify-content:center;overflow:hidden;
     transform-origin:top center;transition:transform .24s ease}
   /* while the microscope is up, the whole top layout shrinks toward the top so the
      drawer can rise 1.5in above the columns' bottom edge without covering anything */
@@ -46,33 +50,33 @@ INDEX_HTML = r"""<!DOCTYPE html>
   /* the moves card takes the right column: as wide as the board leaves, as tall
      as the board, the move list filling it in a readable size */
   body.simple .right{max-width:none}
-  body.simple #movescard{display:flex !important;flex-direction:column;flex:1;min-height:0}
-  body.simple #movescard h2{font-size:14px}
+  body.simple #movescard{display:flex !important;flex-direction:column;flex:1;min-height:0;width:auto}
   body.simple .moves{flex:1;max-height:none;font-size:16px;line-height:1.8;color:var(--text)}
-  body.simple .status{font-size:14px}
+  body.simple .status{font-size:13px}
   body.simple .wrap{padding-bottom:16px}
   /* and the board takes the room: the window's height under the header, or its
      width less the moves card */
   body.simple #boardwrap{width:min(calc(100vh - 100px), calc(100vw - 420px));
     height:min(calc(100vh - 100px), calc(100vw - 420px))}
   .left{display:flex;flex-direction:column;gap:10px}
-  .right{flex:1;display:flex;flex-direction:column;gap:12px;min-width:250px;max-width:320px;height:100%}
-  .arch{flex:0 0 350px;display:flex;flex-direction:column;height:100%}
-  .neur{flex:1 1 214px;min-width:214px;display:flex;flex-direction:column;height:100%}
+  .right{flex:1 1 280px;display:flex;flex-direction:column;gap:12px;min-width:250px;max-width:400px;height:100%}
+  .arch{flex:1 1 350px;min-width:350px;max-width:440px;display:flex;flex-direction:column;height:100%}
+  /* the neuron panel is hidden until its button asks for it (setNeurons) */
+  .neur{flex:0 0 214px;display:none;flex-direction:column;height:100%}
+  body.neurons .neur{display:flex}
 
-  h1{font-size:18px;font-weight:600;letter-spacing:.3px;margin:0}
-  .sub{font-size:11px;color:var(--muted);font-family:var(--mono)}
-  /* the header on one row, as wide as the board: the title and buttons keep their size and
-     the model info gives way with an ellipsis (its full text is the tooltip). width:0 plus
-     min-width:100% stops the row from widening the board's column */
-  .titlerow{display:flex;align-items:center;gap:12px;white-space:nowrap;width:0;min-width:100%}
-  .titlerow>h1{flex-shrink:0}
-  /* the two header buttons, side by side at the row's right end */
-  .hbtns{display:flex;gap:4px;margin-left:auto;flex-shrink:0}
-  .hbtns button{padding:6px 12px;font-size:13px;font-weight:600}
-  /* the model on two short lines, name · device over its shape, so it fits beside the title */
-  #modelinfo{flex:0 1 auto;min-width:0;line-height:1.3}
-  #modelinfo span{display:block;overflow:hidden;text-overflow:ellipsis}
+  /* the header bar: the name, the loaded model as a badge, links */
+  .topbar{display:flex;align-items:center;gap:14px;height:var(--head);padding:0 20px;
+    border-bottom:1px solid var(--line);white-space:nowrap}
+  h1{font-size:16px;font-weight:600;margin:0;font-family:var(--mono)}
+  .sub{font-size:11px;color:var(--muted)}
+  /* the badge gives way with an ellipsis in a narrow window (its full text is the tooltip) */
+  #modelinfo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted);
+    border:1px solid var(--line);border-radius:6px;padding:3px 9px;background:var(--panel)}
+  #modelinfo b{color:var(--text);font-weight:600;margin-right:8px}
+  .hbtns{display:flex;align-items:center;gap:6px;margin-left:auto;flex-shrink:0}
+  .hbtns a{color:var(--muted);font-size:12px;text-decoration:none;padding:5px 8px}
+  .hbtns a:hover{color:var(--text)}
   /* the steer set: the heads and neurons picked for steering, above the board */
   #steerbar{display:none;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;padding:6px 10px;
     border:1px solid rgba(255,93,108,.45);border-radius:8px;background:rgba(255,93,108,.06);font-size:11px}
@@ -87,10 +91,11 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .nrow.picked{background:rgba(255,93,108,.12)}
   #steerpick.on{background:#ff5d6c;color:#0a1220;border-color:#ff5d6c;font-weight:700}
 
-  /* board — capped at 640px, otherwise a share of the viewport height: what is
-     left under it is the microscope drawer's room, so the drawer never has to
-     climb over the board (the page never scrolls) */
-  #boardwrap{position:relative;width:min(820px, calc(100vh - 330px), calc(100vw - 980px));height:min(820px, calc(100vh - 330px), calc(100vw - 980px))}
+  /* board: capped at 820px, otherwise what the window's height leaves after the
+     header, the moves card under the board and the drawer's peek (the page never
+     scrolls), or what its width leaves beside the columns */
+  #boardwrap{--board:min(820px, calc(100vh - 336px), calc(100vw - var(--side)));
+    position:relative;width:var(--board);height:var(--board)}
   #board{width:100%;height:100%;display:grid;grid-template-columns:repeat(8,1fr);
     grid-template-rows:repeat(8,1fr);border-radius:8px;overflow:hidden;
     box-shadow:0 10px 40px rgba(0,0,0,.45);user-select:none}
@@ -119,18 +124,26 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
   .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);
-    border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer}
+    border-radius:7px;padding:6px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+  /* the select drawn like a button, with its own caret */
+  select{-webkit-appearance:none;appearance:none;padding-right:26px;background-repeat:no-repeat;
+    background-position:right 9px center;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238b93a3' stroke-width='1.5'/></svg>")}
   button:hover{border-color:var(--accent)}
   button.primary{background:var(--accent);color:#0a1220;border-color:var(--accent);font-weight:600}
-  label.lbl{font-size:11px;color:var(--muted)}
+  .lbl{font-size:12px;color:var(--muted)}
 
   .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
   .card h2{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--muted);
     text-transform:uppercase;letter-spacing:.6px}
+  /* a heading with its "?" and buttons on the same row */
+  .hrow{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+  .hrow h2{margin:0}
+  .hrow button{margin-left:auto}
+  #neurbtn.on{border-color:var(--abl);color:var(--abl)}    /* a neuron ablation is on in the hidden panel */
 
   /* elo slider */
   .elorow{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
-  .eloval{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--accent)}
+  .eloval{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--accent)}
   input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:4px;
     background:linear-gradient(90deg,var(--accent2),var(--accent));outline:none}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;
@@ -143,7 +156,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .eloval2{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--accent2)}
 
   /* wdl */
-  .wdl{display:flex;height:22px;border-radius:6px;overflow:hidden;font-size:10px;
+  .wdl{display:flex;height:22px;border-radius:6px;overflow:hidden;font-size:11px;
     font-family:var(--mono);color:#0d130d}
   .wdl div{display:flex;align-items:center;justify-content:center;min-width:0}
   .wdl .w{background:var(--win)} .wdl .d{background:#6b7480;color:#10141a} .wdl .l{background:var(--loss)}
@@ -156,7 +169,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   /* policy list */
   #policy{flex:1;overflow-y:auto;min-height:0}
   .prow{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;gap:10px;
-    padding:4px 0;font-size:12px}
+    padding:4px 6px;font-size:12px}
   .prow .san{font-family:var(--mono);color:var(--text)}
   .prow .barwrap{display:block;height:18px;background:var(--chart-bg);border:1px solid var(--line);
     border-radius:10px;overflow:hidden}
@@ -182,33 +195,37 @@ INDEX_HTML = r"""<!DOCTYPE html>
   /* live attention panel */
   .attctrls{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
   .chiprow{display:flex;align-items:flex-start;gap:8px}
-  .chiprow .lbl{flex:0 0 38px;padding-top:4px}
+  .chiprow .lbl{flex:0 0 46px;padding-top:4px}
   .chips{display:flex;flex:1;min-width:0;flex-wrap:wrap;gap:4px}
+  /* layers and heads on an 8-column grid, which divides 8, 16, 24 and 32 heads */
+  #layerChips,#headChips{display:grid;grid-template-columns:repeat(8,1fr)}
+  #layerChips .chip,#headChips .chip{padding:3px 0;text-align:center}
   .chip{padding:3px 8px;font-size:11px;border:1px solid var(--line);border-radius:6px;
     background:var(--panel2);cursor:pointer;font-family:var(--mono);color:var(--text)}
   .chip:hover{border-color:var(--accent)}
   .chip.active{background:var(--accent);color:#0a1220;border-color:var(--accent);font-weight:700}
   /* single-head ablation — a toggle; its result is the red overlay on the policy chart */
-  .ablrow{display:flex;align-items:center;gap:8px;margin-top:2px}
-  .snote{font-size:10px;color:var(--muted);font-family:var(--mono);line-height:1.5}
+  .ablrow{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:2px}
+  .ablrow button{white-space:nowrap}
+  #ablnote{flex-basis:100%}       /* its live status, on a line of its own */
+  #ablnote:empty{display:none}
+  .snote{font-size:11px;color:var(--muted);line-height:1.5}
   .snote b{color:var(--text)} .snote.err{color:var(--loss)} .snote .over{color:var(--loss)}
   .pvrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
   .pvrow .chip{font-family:var(--mono)}
-  #ablbtn{padding:4px 10px;font-size:11px}
   /* strength sliders: shown while a toggle is on; 0 = removed, 1 = clean, 2 = doubled, -1 = flipped */
   .ablscale,.ablx{display:none} .ablrow.on .ablscale,.ablrow.on .ablx{display:inline-block}
   .ablscale{width:84px;vertical-align:middle;margin:0 2px 0 6px;accent-color:var(--abl)}
-  .ablx{font-family:var(--mono);font-size:10px;color:var(--muted);min-width:30px}
+  .ablx{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:30px}
   #ablbtn:hover{border-color:var(--abl)}
   #ablbtn.on{background:var(--abl);color:#1a0c0e;border-color:var(--abl);font-weight:700}
-  .ablnote{font-size:9px;color:var(--muted);font-family:var(--mono)}
+  .ablnote{font-size:11px;color:var(--muted)}
   .ablnote.err{color:var(--loss)}
-  .attcap{font-size:10px;color:var(--muted);margin-bottom:10px;line-height:1.45}
   /* neuron panel: layer / index inputs, exact single-unit ablation toggle */
   .nctl{display:flex;gap:6px;align-items:center;flex:1;min-width:0;flex-wrap:wrap}
   .nctl input{width:54px;background:var(--chart-bg);color:var(--text);border:1px solid var(--line);
     border-radius:6px;padding:4px 6px;font-family:var(--mono);font-size:11px}
-  .nctl button{padding:3px 8px;font-size:11px}
+  .nctl button{padding:6px 8px}
   #nablbtn:hover{border-color:var(--abl)}
   #nablbtn.on{background:var(--abl);color:#1a0c0e;border-color:var(--abl);font-weight:700}
   /* the network diagram: one column of dots per MLP layer, click a column to pick the
@@ -217,7 +234,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
   #netsvg .lcol{cursor:pointer}
   #netsvg .unit{cursor:pointer}
   .attset{display:flex;flex-direction:column;gap:12px}
-  .attlabel{font-size:10px;color:var(--muted);font-family:var(--mono);margin-bottom:4px;text-align:center;font-weight:600}
+  /* a short window: the three boards share one row, bottoms aligned, so all of them fit */
+  @media (max-height:840px){
+    .attset{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:10px}
+    .attset>.attpair{flex:2;align-items:flex-end}
+    .attset>div{flex:1;min-width:0}
+    .attset>div:last-child{flex-basis:100%}
+  }
+  .attlabel{font-size:11px;color:var(--muted);margin-bottom:4px;text-align:center;font-weight:600}
   .attboard{width:100%;max-width:202px;aspect-ratio:1/1;margin:0 auto;display:grid;
     grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
     border:1px solid var(--line);border-radius:5px;overflow:hidden;background:#10141b}
@@ -228,23 +252,34 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .attcell::after{content:"";position:absolute;inset:0;pointer-events:none}
   .attcell.dk::after{background:rgba(0,0,0,.16)}
   .attcell.lt::after{background:rgba(255,255,255,.05)}
-  .attcoord{position:absolute;z-index:1;font-size:6px;line-height:1;font-family:var(--mono);
+  .attcoord{position:absolute;z-index:1;font-size:7px;line-height:1;font-family:var(--mono);
     color:rgba(255,255,255,.9);text-shadow:0 0 2px rgba(0,0,0,.95);pointer-events:none}
   .attcoord.f{right:1px;bottom:0} .attcoord.r{left:1px;top:0}
   .fenrow{display:flex;gap:6px;margin-top:8px}
   .fenbox{flex:1;min-width:0;background:var(--chart-bg);border:1px solid var(--line);border-radius:6px;
-    color:var(--text);font-family:var(--mono);font-size:10px;padding:5px 7px}
-  #fenload{padding:5px 10px;font-size:11px}
+    color:var(--text);font-family:var(--mono);font-size:11px;padding:6px 7px}
   /* side-by-side board pairs (content vs geometry) */
   .attpair{display:flex;gap:10px}
   .attpair>div{flex:1;min-width:0}
   .attpair .attboard{max-width:none}
-  .polhint{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45}
-  .attlegend{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:9px;color:var(--muted);font-family:var(--mono)}
+  .attlegend{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--muted);font-family:var(--mono)}
   .legbar{flex:1;height:8px;border-radius:4px;border:1px solid var(--line);
     background:linear-gradient(90deg, rgb(68,1,84), rgb(59,82,139), rgb(33,144,141), rgb(93,200,99), rgb(253,231,37))}
   .legbar.div{background:linear-gradient(90deg, rgb(64,132,234), rgb(24,28,36), rgb(244,134,58))}
-  .leghint{font-size:8px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+  /* a "?" mark: its explanation is the tooltip (data-tip, see showTip) */
+  .help{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:15px;height:15px;
+    border:1px solid var(--line);border-radius:50%;font-size:11px;font-weight:600;color:var(--muted);
+    cursor:help;text-transform:none;letter-spacing:0}
+  .help:hover{border-color:var(--accent);color:var(--text)}
+  /* the one tooltip, a child of the body so that no card or drawer clips it */
+  #tip{display:none;position:fixed;z-index:70;max-width:300px;padding:7px 10px;border-radius:8px;
+    background:var(--panel2);border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.5);
+    font-size:12px;line-height:1.5;color:var(--text);white-space:pre-line;pointer-events:none}
+  /* a colour key: a swatch and its word */
+  .keys{display:inline-block;white-space:nowrap}
+  .key{display:inline-flex;align-items:center;gap:4px;margin-left:8px}
+  .key i{width:9px;height:9px;border-radius:2px}
+  .key .neg{background:rgb(64,132,234)} .key .pos{background:rgb(244,134,58)}
 
 
 
@@ -265,18 +300,18 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .drawer:not(.open){cursor:pointer}
   .drawer:not(.open):hover{background:var(--panel2)}
   .drawer:not(.open)::after{content:"▲ pull up";position:absolute;top:9px;right:14px;
-    font-size:9px;font-family:var(--mono);color:var(--muted)}
+    font-size:11px;color:var(--muted)}
   /* peek face: title + a clamped hint, no close button */
   .drawer:not(.open) .mlhead{padding-right:64px}   /* room for "▲ pull up" */
   .drawer:not(.open) .mlhead>button{display:none}
   .mlhead{display:flex;align-items:center;gap:8px 14px;margin-bottom:8px;flex-wrap:wrap}
-  .mltitle{font-size:19px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
-  .mltitle b{color:var(--accent2)}
-  .mltags{display:flex;gap:5px;flex-wrap:wrap}
-  .mltag{font-size:10px;font-family:var(--mono);color:var(--accent);border:1px solid rgba(110,168,254,.35);
-    background:rgba(110,168,254,.08);border-radius:10px;padding:1px 8px;white-space:nowrap}
-  .mlhint{font-size:11px;color:var(--muted);font-family:var(--mono);flex:1;min-width:160px}
-  #mlclose{padding:3px 10px;font-size:11px}
+  .mltabs{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .mltab{cursor:pointer;padding:5px 14px;font-size:13px;font-weight:600;white-space:nowrap}
+  .mltab.off{color:var(--muted);background:var(--chart-bg)}
+  .mltab.off:hover{color:var(--text)}
+  #mlmove{font-size:16px;font-weight:700;white-space:nowrap}
+  #mlmove b{color:var(--accent2);font-family:var(--mono)}
+  .mlhint{font-size:12px;color:var(--muted);flex:1;min-width:160px}
   /* three sections side by side, each scrolling on its own inside the drawer's height */
   .mlbody{display:flex;gap:22px;align-items:stretch;flex:1;min-height:0}
   .mlchart{flex:1.25;min-width:0;overflow:hidden;display:flex;flex-direction:column}
@@ -294,22 +329,16 @@ INDEX_HTML = r"""<!DOCTYPE html>
   /* final layer: excluded from carrier attribution — dimmed, striped */
   #ablgrid .agc.cell.excl{background:repeating-linear-gradient(45deg,#151a22,#151a22 3px,#1c222c 3px,#1c222c 6px);opacity:.5}
   #ablgrid .agl,#mpgrid .agl{display:flex;align-items:center;justify-content:center;aspect-ratio:auto;
-    font-size:8px;font-family:var(--mono);color:var(--muted)}
-  .mlnote{font-size:9px;color:var(--muted);font-family:var(--mono);margin:2px 0 4px;line-height:1.5}
+    font-size:9px;font-family:var(--mono);color:var(--muted)}
+  .mlnote{font-size:11px;color:var(--muted);margin:2px 0 4px;line-height:1.5}
   /* "Analyze many positions": the drawer's second tab, over a pool of positions */
-  .mltab{cursor:pointer;padding:3px 12px;border-radius:9px;border:1px solid transparent}
-  .mltab.off{color:var(--muted);border-color:var(--line);background:var(--chart-bg);font-weight:600;font-size:15px}
-  .mltab.off b{color:inherit}
-  .mltab.off:hover{color:var(--text);border-color:var(--accent)}
-  .mltab.off::after{content:' ▸';color:var(--accent)}
   #mpctl{display:none;align-items:center;gap:8px;flex:1;min-width:0}
-  #mpctl button,#mpctl select{padding:3px 10px;font-size:11px}
   .mpbar{display:inline-block;width:120px;height:7px;border-radius:5px;background:var(--chart-bg);
     border:1px solid var(--line);vertical-align:middle;overflow:hidden;margin-right:6px}
   .mpbar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
   #mpbody{display:none;gap:34px;padding:4px 12px 0}
   .mpsoon{flex:0 0 190px;display:flex;align-items:center;justify-content:center;text-align:center;
-    border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-family:var(--mono);font-size:11px;line-height:1.7;padding:12px}
+    border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:11px;line-height:1.7;padding:12px}
   .mpunit{flex:0 0 auto;display:flex;flex-direction:column;min-height:0}
   .mpunit .attboard{margin:0}
   .mptiles{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
@@ -319,7 +348,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .mptile:hover .attboard{border-color:var(--accent)}
   .attboard .attcell img.pc{position:absolute;inset:7%;width:86%;height:86%;z-index:1;
     filter:drop-shadow(0 0 1.2px rgba(255,255,255,.6));pointer-events:none}
-  .mpempty{color:var(--muted);font-family:var(--mono);font-size:10px;padding-top:30px}
+  .mpempty{color:var(--muted);font-size:11px;padding-top:30px}
   #mpstrip{display:none;padding:10px 14px}
   #mpstrip .elorow{align-items:center;gap:8px;margin-bottom:6px}
   #mpstrip .nctl{flex:0 0 auto}
@@ -330,7 +359,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .mlneurons{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
   #nrows{flex:1;min-height:0;overflow:auto;margin-top:4px}
   .nrow{display:grid;grid-template-columns:66px 28px 1fr 1fr;align-items:center;gap:8px;
-    font-family:var(--mono);font-size:10px;padding:2px 0;border-bottom:1px solid var(--line);cursor:pointer}
+    font-family:var(--mono);font-size:11px;padding:2px 0;border-bottom:1px solid var(--line);cursor:pointer}
   .nrow:hover{background:rgba(110,168,254,.07)}
   .nrow canvas{display:block;width:28px;height:28px;image-rendering:pixelated;border:1px solid var(--line);border-radius:2px;background:#10141b}
   .nrow .neg{color:#6fb3ff} .nrow .pos{color:#f0a35e} .nrow .dim{color:var(--muted)}
@@ -349,9 +378,12 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
   .status{font-size:12px;color:var(--muted);min-height:16px}
   .status b{color:var(--text)}
-  .act{font-size:10px;color:var(--muted);font-family:var(--mono);word-break:break-all}
+  .act{font-size:11px;color:var(--muted);font-family:var(--mono);word-break:break-all}
   .moves{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.6;
-    max-height:70px;overflow-y:auto}
+    max-height:36px;overflow-y:auto;margin-top:8px}
+  /* the moves card fills the band under the board; width:0 plus min-width:100%
+     stops it from widening the board's column */
+  #movescard{padding:10px 12px;width:0;min-width:100%}
 
   /* overlays */
   #promo,#loading{position:fixed;inset:0;background:rgba(10,12,16,.72);display:none;
@@ -365,13 +397,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
     border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 12px}
   @keyframes spin{to{transform:rotate(360deg)}}
   .mlh{margin-top:6px} .mlh:empty{display:none}
+  #loadsub{margin-top:8px} #loadsub:empty{display:none}
 
   /* a model whose tokens are not the 64 squares (body.tokmode): the board panels
      give way to a notice until a token-level view exists */
   .tokmsg{display:none;font-size:11px;color:var(--muted);line-height:1.55;background:var(--chart-bg);
     border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin-top:4px}
   body.tokmode .tokmsg{display:block}
-  body.tokmode #attcap, body.tokmode #attset, body.tokmode #neuboard{display:none}
+  body.tokmode #attset, body.tokmode #neuboard{display:none}
   .nrow.nofp{grid-template-columns:66px 1fr 1fr}
 
   /* model picker: nothing loads until a model is chosen */
@@ -379,39 +412,41 @@ INDEX_HTML = r"""<!DOCTYPE html>
     align-items:center;justify-content:center;z-index:60}
   #picker .box,#guide .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;
     padding:20px 22px;width:min(560px,92vw);max-height:86vh;overflow:auto}
-  #picker h2{margin:0 0 4px;font-size:15px}
+  #picker h2{margin:0 0 4px;font-size:13px}
   .pkfam{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;
     letter-spacing:.6px;margin:16px 0 6px}
   .pkmodel{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;
     text-align:left;margin-bottom:6px}
   .pkmodel .nm{font-weight:600;font-size:13px}
-  .pkmodel .al{font-family:var(--mono);font-size:10px;color:var(--muted)}
-  .pkmodel .nt{font-size:10px;color:var(--muted);word-break:break-all}
+  .pkmodel .al{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .pkmodel .nt{font-size:11px;color:var(--muted);word-break:break-all}
   .pkmodel:disabled{opacity:.45;cursor:not-allowed}
   .pkrow{display:flex;gap:6px;margin-top:14px}
   .pkerr{color:var(--loss);font-size:11px;margin-top:8px;white-space:pre-wrap;font-family:var(--mono)}
 
   /* the app guide (app_guide.md, rendered at import): same overlay as the picker */
-  #guide .box{width:min(800px,92vw);font-size:14.5px;line-height:1.6}
-  #guide h3{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;
+  #guide .box{width:min(800px,92vw);font-size:13px;line-height:1.6}
+  #guide h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;
     letter-spacing:.6px;margin:18px 0 6px}
   #guide p{margin:0 0 8px} #guide ul{margin:0 0 8px;padding-left:20px}
   #guide code{font-family:var(--mono);font-size:13px;background:var(--chart-bg);
     border:1px solid var(--line);border-radius:4px;padding:0 4px}
-  #guideclose{float:right;padding:3px 8px;font-size:11px}
+  #guideclose{float:right}
 </style>
 </head>
 <body>
+<header class="topbar">
+  <h1>chessformer_lens</h1>
+  <div id="modelinfo">loading model…</div>
+  <nav class="hbtns">
+    <a href="https://arxiv.org/abs/2609.23917" target="_blank" rel="noopener">Paper</a>
+    <a href="https://github.com/chessformer-lens/chessformer_lens" target="_blank" rel="noopener">GitHub</a>
+    <button id="guidebtn" title="how to use the app">Guide</button>
+    <button id="simplebtn" title="hide the interpretability panels and just play">Simple Play</button>
+  </nav>
+</header>
 <div class="wrap">
   <div class="left">
-    <div class="titlerow">
-      <h1>ChessformerLens App</h1>
-      <div class="sub" id="modelinfo">loading model…</div>
-      <span class="hbtns">
-        <button id="simplebtn" title="hide the interpretability panels and just play">Simple Play</button>
-        <button id="guidebtn" title="how to use the app">Guide</button>
-      </span>
-    </div>
     <div id="steerbar">
       <span class="lbl">Steering</span><span id="steerchips" style="display:contents"></span>
       <input type="range" id="steerscale" min="-2" max="3" step="0.25" value="0" title="strength of every picked write: 0 removes them, 1 is the clean model, 2 doubles them, −1 flips them">
@@ -422,6 +457,16 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div id="boardwrap">
       <div id="board"></div>
       <svg id="arrowsvg" viewBox="0 0 640 640" width="640" height="640"></svg>
+    </div>
+    <div class="card" id="movescard">
+      <div class="controls">
+        <button class="primary" id="newbtn">New game</button>
+        <button id="undobtn">← Back</button>
+        <select id="color"><option value="white">You play White</option><option value="black">You play Black</option><option value="setup">Set up position</option><option value="random">Random position</option></select>
+        <span class="status" id="status"></span>
+      </div>
+      <div class="fenrow"><input id="fenin" class="fenbox" spellcheck="false" placeholder="paste a FEN to load"><button id="fenload">Load</button></div>
+      <div class="moves" id="moves">—</div>
     </div>
     <div class="card" id="mpstrip">
       <div class="elorow"><h2 style="margin:0" id="mpstriptitle">Strongest positions</h2>
@@ -434,7 +479,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <div class="right">
     <div class="card">
       <div class="elorow">
-        <h2 style="margin:0">Rating (self_elo)</h2>
+        <h2 style="margin:0">Rating</h2>
         <span class="eloval" id="eloval">1500</span>
       </div>
       <input type="range" id="elo" min="600" max="2800" step="25" value="1500">
@@ -463,38 +508,25 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <div class="card">
       <h2 id="wdltitle">Win / Draw / Loss · side to move</h2>
       <div class="wdl" id="wdl"><div class="w" style="width:33%">—</div><div class="d" style="width:34%"></div><div class="l" style="width:33%"></div></div>
-      <div class="leghint mlh" id="mlh"></div>
+      <div class="snote mlh" id="mlh"></div>
     </div>
 
     <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0">
-      <h2 id="poltitle">Policy over legal moves</h2>
+      <div class="hrow"><h2 id="poltitle">Policy over legal moves</h2><span class="help" data-tip="Click a move to analyze it in the drawer below. Click up to 4 moves to compare them.">?</span></div>
       <div id="policy"></div>
-      <div class="leghint" style="margin-top:5px">click a move to analyze it below · up to 4 to compare</div>
       <div class="act" id="actfile" style="margin-top:4px"></div>
-    </div>
-
-    <div class="card" id="movescard">
-      <h2>Moves</h2>
-      <div class="moves" id="moves">—</div>
-      <div class="fenrow"><input id="fenin" class="fenbox" spellcheck="false" placeholder="paste a FEN to load"><button id="fenload">Load</button></div>
-      <div class="controls" style="margin-top:10px">
-        <button class="primary" id="newbtn">New game</button>
-        <button id="undobtn">← Back</button>
-        <select id="color"><option value="white">You play White</option><option value="black">You play Black</option><option value="setup">Set up position</option><option value="random">Random position</option></select>
-        <span class="status" id="status"></span>
-      </div>
     </div>
   </div>
 
   <div class="arch">
     <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto">
-      <h2>Live attention · this position</h2>
+      <div class="hrow"><h2>Live attention · this position</h2><span class="help" data-tip="Click a square to set the query. A query's 64 weights (one per key square) sum to 1.">?</span>
+        <button id="neurbtn" title="show the neuron panel beside this one">Neurons ▸</button></div>
       <div class="attctrls">
         <div class="chiprow"><span class="lbl">Layer</span><div class="chips" id="layerChips"></div></div>
         <div class="chiprow"><span class="lbl">Head</span><div class="chips" id="headChips"></div></div>
-        <div class="ablrow" id="ablrow"><button id="ablbtn">Ablate / steer this head</button><input type="range" class="ablscale" id="ablscale" min="-2" max="3" step="0.25" value="0" title="strength of the head's write: 0 removes it, 1 is the clean model, 2 doubles it, −1 flips it"><span class="ablx" id="ablx">×0</span><span class="ablnote" id="ablnote">removes its exact residual write — red bars on the policy chart</span></div>
+        <div class="ablrow" id="ablrow"><button id="ablbtn">Ablate / steer this head</button><input type="range" class="ablscale" id="ablscale" min="-2" max="3" step="0.25" value="0" title="strength of the head's write: 0 removes it, 1 is the clean model, 2 doubles it, −1 flips it"><span class="ablx" id="ablx">×0</span><span class="help" data-tip="Removes this head's exact residual write. The policy chart shows the result as red bars.">?</span><span class="ablnote" id="ablnote"></span></div>
       </div>
-      <div class="attcap" id="attcap">Click a square to set the query.</div>
       <div class="tokmsg" id="attmsg">Attention view not available yet for this model: its stream
         is not the 64 squares alone. Board views for its square tokens are planned. Head
         ablation and the carrier-head grid still work, and eng.attention()
@@ -507,7 +539,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
         <div><div class="attlabel" id="att_sum_lbl">final head attention matrix (scaled softmax(QKᵀ + GAB)) </div><div class="attboard" id="att_sum"></div></div>
         <div>
           <div class="attlegend" style="margin-top:0"><span>0</span><div class="legbar"></div><span>max</span></div>
-          <div class="leghint">query's 64 weights (one per key square) sum to 1</div>
         </div>
       </div>
     </div>
@@ -515,24 +546,23 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
   <div class="neur">
     <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto">
-      <h2>Neurons · this position</h2>
+      <div class="hrow"><h2>Neurons · this position</h2><span class="help" data-tip="Columns are MLP layers, top to bottom is neuron 0 … N−1. Dots are the layer's most active neurons here, and the lit one is the selected neuron (ringed: causal neurons of the analyzed move). Click a dot, click a height, or flip with ◀ ▶.">?</span>
+        <button id="neurhide" title="hide this panel">✕</button></div>
       <svg id="netsvg" viewBox="0 0 240 200"></svg>
-      <div class="leghint" style="margin-top:5px">columns = MLP layers, top to bottom = unit 0 … N−1; dots = the layer's most active units here, the lit one the selected unit (ringed: causal neurons of the analyzed move). Click a dot, click a height, or ◀ ▶ flip.</div>
       <div class="attctrls" style="margin-top:10px">
         <div class="chiprow"><span class="lbl">Layer</span>
           <div class="nctl"><button id="lprev" title="previous layer">◀</button><input id="nlayer" type="number" min="0" value="0"><button id="lnext" title="next layer">▶</button></div></div>
-        <div class="chiprow"><span class="lbl">Unit</span>
-          <div class="nctl"><button id="nprev" title="previous unit">◀</button><input id="nidx" type="number" min="0" value="0"><button id="nnext" title="next unit">▶</button></div></div>
-        <div class="ablrow" id="nablrow"><button id="nablbtn">Ablate / steer this neuron</button><input type="range" class="ablscale" id="nablscale" min="-2" max="3" step="0.25" value="0" title="strength of the neuron's write: 0 removes it, 1 is the clean model, 2 doubles it, −1 flips it"><span class="ablx" id="nablx">×0</span></div>
-        <div class="ablnote" id="nablnote">removes its exact write on every square — red bars on the policy chart</div>
+        <div class="chiprow"><span class="lbl">Neuron</span>
+          <div class="nctl"><button id="nprev" title="previous neuron">◀</button><input id="nidx" type="number" min="0" value="0"><button id="nnext" title="next neuron">▶</button></div></div>
+        <div class="ablrow" id="nablrow"><button id="nablbtn">Ablate / steer this neuron</button><input type="range" class="ablscale" id="nablscale" min="-2" max="3" step="0.25" value="0" title="strength of the neuron's write: 0 removes it, 1 is the clean model, 2 doubles it, −1 flips it"><span class="ablx" id="nablx">×0</span><span class="help" id="nablq">?</span></div>
+        <div class="ablnote" id="nablnote"></div>
         <div class="ablrow"><button id="mpwhere">Where else does it fire? ▸</button></div>
       </div>
       <div class="tokmsg" id="neumsg">Per-square activation view not available yet for this
-        model: its stream is not the 64 squares alone. Picking and ablating a unit still work.</div>
+        model: its stream is not the 64 squares alone. Picking and ablating a neuron still work.</div>
       <div id="neuboard">
         <div><div class="attlabel" id="nlabel">L0·n0 · activation per square</div><div class="attboard" id="att_neuron"></div></div>
-        <div class="attlegend"><span>−</span><div class="legbar div"></div><span>+</span></div>
-        <div class="leghint">what this unit fires on, square by square</div>
+        <div class="attlegend"><span>−</span><div class="legbar div"></div><span>+</span><span class="help" data-tip="What this neuron fires on, square by square.">?</span></div>
       </div>
     </div>
   </div>
@@ -540,19 +570,18 @@ INDEX_HTML = r"""<!DOCTYPE html>
 
 <div id="mlens" class="drawer">
   <div class="mlhead">
-    <span class="mltitle mltab" id="mltitle">Analyze one move</span>
-    <span class="mltitle mltab off" id="mptitle">Analyze many positions</span>
+    <span class="mltabs"><span class="mltab" id="mltitle">Analyze one move</span><span class="mltab off" id="mptitle">Analyze many positions</span></span>
+    <span id="mlmove"></span>
     <span id="mpctl"><select id="mppool"><option value="ordinary">1,000 ordinary positions</option><option value="game">this game</option><option value="fens">a file of FENs…</option></select><input type="file" id="mpfile" accept=".txt,.fen,.fens,.csv" style="display:none">
       <button class="primary" id="mpscan">Scan</button><button id="mpgo" style="display:none">Continue</button><button id="mpstop" style="display:none">Stop</button>
       <span class="mlhint" id="mpstat"></span></span>
-    <span class="mltags"><span class="mltag">logit lens</span><span class="mltag">causal heads</span><span class="mltag">causal neurons</span><span class="mltag">residual stream</span></span>
     <span class="mlhint" id="mlhint">click a move in the policy list</span>
     <button id="steerpick" title="while on, clicking a head cell or a neuron row adds it to the steer set (shift+click always does)">Pick for steering</button>
     <button id="mlclose">✕ close</button>
   </div>
   <div class="mlbody" id="mpbody">
     <div class="mlgridbox" id="mpgridbox">
-      <div class="attlabel" id="mpgridlabel">top neurons · mean peak activation</div>
+      <div class="attlabel"><span id="mpgridlabel">top neurons · mean peak activation</span> <span class="help" data-tip="Each layer's strongest neurons over the scanned positions. Brighter is a higher mean peak activation (raw). Click a cell to open that neuron.">?</span></div>
       <div class="mlnote" id="mpnote">scan a pool to rank its neurons</div>
       <div id="mpgrid"></div>
       <div class="attlegend" id="mpgridlegend" style="display:none"><span>0</span><div class="legbar"></div><span id="mpgridmax">max</span></div>
@@ -576,19 +605,19 @@ INDEX_HTML = r"""<!DOCTYPE html>
       <svg id="mlsvg" viewBox="0 0 660 222"></svg>
     </div>
     <div class="mlgridbox" id="mlgridbox">
-      <div class="attlabel">causal heads · Δlogit = ablated − clean</div>
+      <div class="attlabel">causal heads · Δlogit = ablated − clean <span class="help" data-tip="Every head ablated in turn. Blue heads support the move (removing them lowers its logit), orange heads suppress it. The last layer is excluded. Click a cell to open that head, shift+click to add it to the steer set.">?</span></div>
       <div class="mlnote" id="mlnote"></div>
       <div id="ablgrid"></div>
     </div>
     <div class="mlneurons" id="mlneurons">
-      <div class="attlabel">causal neurons · Δlogit ≈ −∂logit/∂h · h</div>
+      <div class="attlabel">causal neurons · Δlogit ≈ −∂logit/∂h · h <span class="help" id="nq">?</span></div>
       <div class="mlnote" id="nnote"></div>
       <div id="nrows"></div>
     </div>
   </div>
 </div>
 
-<div id="loading"><div class="box"><div class="spinner"></div><div id="loadtext">Loading model…</div></div></div>
+<div id="loading"><div class="box"><div class="spinner"></div><div id="loadtext">Loading model…</div><div class="sub" id="loadsub"></div></div></div>
 <div id="picker"><div class="box">
   <h2>Choose a model</h2>
   <div class="sub">nothing loads until you pick one · launch as <b>chessformer_lens &lt;alias&gt;</b> to skip this</div>
@@ -602,11 +631,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
   __GUIDE_HTML__
 </div></div>
 <div id="promo"><div class="box"><div>Promote to</div><div class="glyphs" id="promoglyphs"></div></div></div>
+<div id="tip"></div>
 
 <script>
 const FILES=['a','b','c','d','e','f','g','h'];
 const PIECE_URI=__PIECE_URI__;   // symbol ('P'..'k') -> svg data URI
 const $=id=>document.getElementById(id);
+document.head.insertAdjacentHTML('beforeend', `<link rel="icon" href="${PIECE_URI.N}">`);
 function pieceImg(sym){ const i=document.createElement('img');
   i.className='pc'; i.src=PIECE_URI[sym]; i.alt=sym; i.draggable=false; return i; }
 
@@ -620,15 +651,54 @@ let cmpOn=false, cmpElo=1100;
 const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// the colour key of every signed Δ on the page: blue supports the move, orange suppresses it
+const KEY='<span class="keys"><span class="key"><i class="neg"></i>supports</span><span class="key"><i class="pos"></i>suppresses</span></span>';
+
+/* ---- tooltips: one element on the body, shown for a "?" mark's data-tip and,
+   after a short wait, for any title="" (which it takes over from the browser) ---- */
+let tipEl=null, tipTimer=null;
+function showTip(el){
+  const tip=$('tip'), r=el.getBoundingClientRect();
+  tip.textContent=el.dataset.tip;
+  tip.style.display='block';
+  let top=r.bottom+6;
+  if(top+tip.offsetHeight>window.innerHeight-6) top=r.top-tip.offsetHeight-6;    // no room below: above
+  const left=r.left+r.width/2-tip.offsetWidth/2;
+  tip.style.left=Math.max(6, Math.min(window.innerWidth-tip.offsetWidth-6, left))+'px';
+  tip.style.top=Math.max(6, top)+'px';
+}
+function hideTip(){ clearTimeout(tipTimer); tipEl=null; $('tip').style.display='none'; }
+document.addEventListener('mouseover', e=>{
+  const el=e.target.closest('[data-tip],[title]');
+  if(el===tipEl) return;
+  hideTip();
+  if(!el) return;
+  tipEl=el;
+  if(el.title){ el.dataset.tip=el.title; el.removeAttribute('title'); }
+  if(!el.dataset.tip) return;
+  tipTimer=setTimeout(()=>showTip(el), el.classList.contains('help') ? 0 : 400);
+});
+document.addEventListener('mousedown', hideTip);
 const EXTRA=144;       // 1.5in at 96dpi: how far the side columns run below the board (fitLayout)
 const RAISE=96;        // 1in: how far above the board's bottom edge the opened drawer reaches
 
 /* ---- wait for the python bridge, then boot (poll; don't rely on the event) ---- */
 let booted=false, booting=false, waitN=0;
 window.addEventListener('pywebviewready', tryBoot);
-function showLoading(msg){
+function showLoading(msg, sub=''){
   $('loadtext').textContent=msg;
+  $('loadsub').innerHTML=sub;
   $('loading').style.display='flex';
+}
+// the loading screen's text for one info() poll: the weights download, when one is running
+function showLoadProgress(info){
+  const name=info.target||'model', d=info.download||{};
+  if(d.total){
+    const mb=bytes=>(bytes/1e6).toFixed(0), done=Math.min(d.done, d.total);
+    showLoading(`Downloading ${name} weights`,
+      `<span class="mpbar"><i style="width:${100*done/d.total}%"></i></span>${mb(done)} / ${mb(d.total)} MB`);
+  } else if('done' in d) showLoading(`Downloading ${name} weights…`);
+  else showLoading(`Loading ${name}…`);
 }
 function tryBoot(){
   if(booted || booting) return;
@@ -651,9 +721,14 @@ async function boot(){
     // the picker asks. One model per launch.
     for(;;){
       if(info.needs_model || pickErr){ info = await pickModel(pickErr); pickErr = null; }
-      showLoading('Loading '+(info.target||'model')+'…');   // name the real model
-      let n=0;
-      while(!info.ready && !info.error){ await sleep(400); info = await API.info(); if(++n>300) break; }
+      showLoadProgress(info);
+      let idle=0;       // polls with no load running: a download can take minutes, a stalled bridge should not
+      while(!info.ready && !info.error && idle<25){
+        await sleep(400);
+        info = await API.info();
+        showLoadProgress(info);
+        if(info.loading) idle=0; else idle++;
+      }
       if(info.ready) break;
       if(info.error){ pickErr = 'Model failed to load:\n'+info.error; continue; }
       showLoading('Model load timed out — check the terminal.'); return;
@@ -667,6 +742,7 @@ async function boot(){
     fitLayout();
     booted=true;
     await newGame();
+    if(!simple && cur.policy && cur.policy.length) openMoveLens(cur.policy[0].uci, cur.policy[0].san, true);
   }catch(e){
     showLoading('Bridge error: '+(e && e.message ? e.message : e));
     setTimeout(tryBoot, 500);
@@ -720,14 +796,12 @@ function setModelInfo(){
   const i=MODEL_INFO;
   IS_BOARD = i.is_board !== false;
   document.body.classList.toggle('tokmode', !IS_BOARD);
-  const nameLine = `${i.alias||i.target||'model'} · ${i.device||'cpu'}`;
-  const shapeLine = `${i.num_blocks||8} layers × ${i.num_heads||8} heads × ${i.dim_vit||256}d`+
-    (IS_BOARD ? '' : ` · ${i.n_tokens} tokens`);
+  const shape = `${i.num_blocks||8} layers × ${i.num_heads||8} heads × ${i.dim_vit||256}d`+
+    (IS_BOARD ? '' : ` · ${i.n_tokens} tokens`) + ` · ${i.device||'cpu'}`;
+  const name = document.createElement('b'); name.textContent = i.alias||i.target||'model';
   const info = $('modelinfo'); info.innerHTML = '';
-  for(const line of [nameLine, shapeLine]){
-    const span = document.createElement('span'); span.textContent = line; info.appendChild(span);
-  }
-  info.title = nameLine + ' · ' + shapeLine;   // the whole line, when a narrow window cuts it short
+  info.append(name, shape);
+  info.title = name.textContent + ' · ' + shape;   // the whole line, when a narrow window cuts it short
   // A model with no rating input (Leela BT4) gets no rating card: the engine
   // ignores the value, so the slider and the second-rating compare would be
   // dead controls. Everything else on the page is derived from the engine.
@@ -737,7 +811,12 @@ function setModelInfo(){
   // a scalar value head has no win/draw/loss split: the card shows its expected score
   $('wdltitle').textContent = i.value_kind==='scalar' ? 'Expected score · side to move'
                                                        : 'Win / Draw / Loss · side to move';
-  if(!nablOn) nablNote(NABLNOTE());
+  $('nablq').dataset.tip = `Removes this neuron's exact write on every ${IS_BOARD?'square':'token'}. The policy chart shows the result as red bars.`;
+  $('nq').dataset.tip = 'Every MLP neuron scored in one backward pass: Δ is the first-order effect of removing it on the move\'s logit, '+
+    'and the top ones are then measured exactly. Blue supports the move, orange suppresses it. '+
+    (IS_BOARD ? 'The mini-board shows where on the board it acts. '
+              : 'Per-square footprints are not available yet for this model (its tokens are not board squares). ')+
+    'The last layer is excluded, as in the head grid. Click a row to open it in the neuron panel, shift+click to add it to the steer set.';
   // an action-value model has no policy head to read a layer through: say so over its curve
   $('mllenslbl').textContent = (i.caps && i.caps.policy === 'win_prob')
     ? "logit lens · not available for this model (no policy head; one move's win probability per sequence)"
@@ -1138,7 +1217,7 @@ function renderPolicy(pol, wdl, actfile, playedUci, mlh, value){
       box.appendChild(row);
     });
     if(abl){ box.insertAdjacentHTML("beforeend",
-      `<div style="font-size:10px;color:var(--muted);margin-top:5px">sorted by Δ = p(ablated) − p(clean)</div>`); }
+      `<div class="snote" style="margin-top:5px">sorted by Δ = p(ablated) − p(clean)</div>`); }
   }
   if(wdl || value){
     if(abl){
@@ -1257,7 +1336,7 @@ function mpOn(on){
   mpTab=!!on;
   $('mltitle').classList.toggle('off', mpTab); $('mptitle').classList.toggle('off', !mpTab);
   $('mpctl').style.display = mpTab ? 'flex' : 'none';
-  document.querySelector('#mlens .mltags').style.display = mpTab ? 'none' : '';
+  $('mlmove').style.display = mpTab ? 'none' : '';
   $('mlhint').style.display = mpTab ? 'none' : '';
   $('mlbody').style.display = mpTab ? 'none' : '';
   $('mpbody').style.display = mpTab ? 'flex' : 'none';
@@ -1390,7 +1469,7 @@ function renderMpGrid(){
     }
   });
   const sel=mpSel ? `selected L${mpSel.layer}·n${mpSel.neuron} · ` : '';
-  $('mpnote').textContent=`${sel}brighter = higher mean peak activation, raw · click a cell → that neuron`;
+  $('mpnote').textContent=mpSel ? `selected L${mpSel.layer}·n${mpSel.neuron}` : '';
 }
 function mpPick(L, n){
   mpSel={layer:L, neuron:n}; renderMpGrid();   // the tab and the Neurons card: one neuron
@@ -1476,6 +1555,7 @@ $('mpprev').onclick=()=>{ if(mpBrowse && mpBrowse.k>0) mpOpenTile(mpBrowse.k-1, 
 $('mpnext').onclick=()=>{ if(mpBrowse && mpBrowse.k<mpBrowse.data.tiles.length-1) mpOpenTile(mpBrowse.k+1, mpBrowse.data); };
 function renderStrip(){                       // the opened positions, under the board
   const st=$('mpstrip'); if(!st) return;
+  $('movescard').style.display = mpBrowse ? 'none' : '';
   if(!mpBrowse){ st.style.display='none'; return; }
   const d=mpBrowse.data, t=d.tiles[mpBrowse.k];
   st.style.display='block';
@@ -1630,7 +1710,6 @@ async function updateAttention(){
    those change (board move, elo slider, another head picked). ---- */
 let ablOn=false, ablData=null, ablKey=null, ablBusy=false, ablDirty=false, ablScale=0, nablScale=0;
 const xs=s=>'×'+(+s).toFixed(2).replace(/\.?0+$/,'');   // ×0, ×0.5, ×2
-const ABLNOTE='removes its exact residual write — red bars on the policy chart';
 function ablKeyNow(){ return cur ? `${cur.fen}|${elo}|${attLayer}|${attHead}|${ablScale}` : null; }
 // the overlay the policy chart should draw right now, or null (off / stale / failed).
 // One overlay at a time: the head toggle or the neuron toggle, whichever is on.
@@ -1702,7 +1781,7 @@ async function updateAblation(){
   const btn=$('ablbtn'); if(!btn) return;
   btn.classList.toggle('on', ablOn); $('ablrow').classList.toggle('on', ablOn);
   btn.textContent = ablOn ? (ablScale===0 ? '✓ Ablating this head' : '✓ Steering this head') : 'Ablate / steer this head';
-  if(!ablOn){ ablData=null; ablKey=null; ablNote(ABLNOTE); repaintPolicy(); return; }
+  if(!ablOn){ ablData=null; ablKey=null; ablNote(''); repaintPolicy(); return; }
   if(!API || !cur || cur.game_over) return;
   const key=ablKeyNow();
   if(ablData && ablKey===key) return;            // cached for this board/elo/head
@@ -1738,7 +1817,6 @@ $('ablscale').onchange=()=>{ ablScale=+$('ablscale').value; updateAblation(); };
    removal as the red overlay on the policy chart. ---- */
 let nLayer=0, nIdx=0, lastNeu=null, nablOn=false, nablBusy=false, nablDirty=false;
 let neurOv=null, neurOvKey=null;   // per-layer most-active units, cached per position
-function NABLNOTE(){ return `removes its exact write on every ${IS_BOARD?'square':'token'} — red bars on the policy chart`; }
 function neuronKeyNow(){ return cur ? `${cur.fen}|${elo}|n|${nLayer}|${nIdx}|${nablScale}` : null; }
 function nablNote(msg, err){ const n=$('nablnote'); if(!n) return; n.textContent=msg; n.classList.toggle('err', !!err); }
 function clampNeuron(){
@@ -1753,20 +1831,33 @@ function renderNeuron(){
   $('nlabel').textContent=`L${lastNeu.layer}·n${lastNeu.neuron} · activation per square`;
   renderNet();
 }
+/* the panel is hidden until asked for, and then costs two engine calls a position */
+let neurOpen=false;
+function setNeurons(on){
+  neurOpen=!!on;
+  document.body.classList.toggle('neurons', neurOpen);
+  $('neurbtn').style.display = neurOpen ? 'none' : '';
+  window.dispatchEvent(new Event('resize'));     // the board gives the panel its width
+  if(neurOpen) updateNeuron();
+}
+$('neurbtn').onclick=()=>setNeurons(true);
+$('neurhide').onclick=()=>setNeurons(false);
 async function updateNeuron(){
   if(!API || !cur || cur.game_over) return;
   clampNeuron();
-  const okey=`${cur.fen}|${elo}`;
-  if(neurOvKey!==okey){
-    try{ const o=await API.neurons_overview(elo); if(o && !o.error){ neurOv=o; neurOvKey=okey; } }
-    catch(e){ console.warn('[lens] neurons_overview failed', e); }
-  }
-  renderNet();
-  if(IS_BOARD){                         // its activation per square: a board to paint
-    try{
-      const d=await API.neuron(elo, nLayer, nIdx);
-      if(d && !d.error){ lastNeu=d; renderNeuron(); }
-    }catch(e){ console.warn('[lens] neuron update failed', e); }
+  if(neurOpen || nablOn){               // hidden and not ablating: nothing to draw, so no calls
+    const okey=`${cur.fen}|${elo}`;
+    if(neurOvKey!==okey){
+      try{ const o=await API.neurons_overview(elo); if(o && !o.error){ neurOv=o; neurOvKey=okey; } }
+      catch(e){ console.warn('[lens] neurons_overview failed', e); }
+    }
+    renderNet();
+    if(IS_BOARD){                       // its activation per square: a board to paint
+      try{
+        const d=await API.neuron(elo, nLayer, nIdx);
+        if(d && !d.error){ lastNeu=d; renderNeuron(); }
+      }catch(e){ console.warn('[lens] neuron update failed', e); }
+    }
   }
   updateNeuronAblation();
   mpOnNeuron();
@@ -1775,7 +1866,7 @@ async function updateNeuronAblation(){
   const btn=$('nablbtn'); if(!btn) return;
   btn.classList.toggle('on', nablOn); $('nablrow').classList.toggle('on', nablOn);
   btn.textContent = nablOn ? (nablScale===0 ? '✓ Ablating this neuron' : '✓ Steering this neuron') : 'Ablate / steer this neuron';
-  if(!nablOn){ if(!ablOn){ ablData=null; ablKey=null; } nablNote(NABLNOTE()); repaintPolicy(); return; }
+  if(!nablOn){ if(!ablOn){ ablData=null; ablKey=null; } nablNote(''); repaintPolicy(); return; }
   if(!API || !cur || cur.game_over) return;
   const key=neuronKeyNow();
   if(ablData && ablKey===key) return;
@@ -1926,7 +2017,7 @@ function renderCompare(d){
     box.appendChild(row);
   });
   box.insertAdjacentHTML("beforeend",
-    `<div style="font-size:10px;color:var(--muted);margin-top:5px">Δ = p(${d.elo_b}) − p(${d.elo_a})</div>`);
+    `<div class="snote" style="margin-top:5px">Δ = p(${d.elo_b}) − p(${d.elo_a})</div>`);
   const wdl=$('wdl'); wdl.classList.add('cmp');
   wdl.innerHTML = valueRowHtml(d.elo_a, d.wdl_a, d.value_a) + valueRowHtml(d.elo_b, d.wdl_b, d.value_b)
     + (abl?valueRowHtml('abl', ablData.wdl_abl, ablData.value_abl):'');
@@ -1949,6 +2040,11 @@ let mlMoves=[];        // [{uci, san, color, steps, n_legal}] — the moves bein
 let mlPrimary=null;    // uci whose carrier-head grid + title are shown
 let mlDataB=null;      // elo-B overlay (single-move mode only)
 let mlGrid=null, mlGridKey=null, mlBusy=false, mlDirty=false;
+let mlAuto=false;      // the move was picked by the page on load, not clicked
+let sweeping=false;    // a head sweep is running (its progress is polled, see showSweep)
+// on CPU a model with more heads than this waits for a click before its sweep
+// (BT4's 480 heads took 19 s on a 6-thread laptop CPU, Maia-3 5M's 64 took 0.4 s)
+const SWEEP_AUTO_HEADS=128;
 let mlNeu=null, mlNeuKey=null;     // carrier-neuron table of the primary move, cached like the grid
 let mlTop=null, mlTopKey=null;     // the model's own top move at every readout point (logit lens)
 
@@ -1960,9 +2056,13 @@ function markLensedRows(){
     r.style.boxShadow = on ? ('inset 3px 0 0 '+cmap[r.dataset.uci]) : '';
   });
 }
-function openMoveLens(uci, san){       // click toggles a move in/out of the comparison
+function openMoveLens(uci, san, auto=false){   // click toggles a move in/out of the comparison
   if(mpTab) mpOn(false);
+  mlAuto=auto;
   const i=mlMoves.findIndex(m=>m.uci===uci);
+  if(i>=0 && !$('mlens').classList.contains('open')){    // analyzed already, drawer down: show it
+    setDrawerOpen(true); updateMoveLens(); return;
+  }
   if(i>=0){                            // already compared -> drop it
     mlMoves.splice(i,1);
     if(!mlMoves.length){ closeMoveLens(); return; }
@@ -1974,7 +2074,7 @@ function openMoveLens(uci, san){       // click toggles a move in/out of the com
     mlMoves.push({uci, san, color, steps:null, n_legal:0});
     if(!mlPrimary) mlPrimary=uci;
   }
-  setDrawerOpen(true);                 // pull the microscope up; the layout above shrinks to make room
+  if(!auto) setDrawerOpen(true);       // pull the microscope up; the layout above shrinks to make room
   markLensedRows();
   updateMoveLens();
 }
@@ -1983,7 +2083,7 @@ function openMicroscope(){              // clicking the microscope's peek (no mo
   if(mlMoves.length) updateMoveLens(); else showMicroscopeEmpty();
 }
 function showMicroscopeEmpty(){
-  $('mltitle').innerHTML='Analyze one move';
+  $('mlmove').innerHTML='';
   $('mlhint').textContent='click a move in the policy list';
   $('mllegend').innerHTML='';
   $('mlsvg').innerHTML='<text x="330" y="96" fill="#8b93a3" font-size="12" text-anchor="middle" '+
@@ -2009,6 +2109,9 @@ function setSimple(on){
   simple=!!on;
   document.body.classList.toggle('simple', simple);
   $('simplebtn').textContent = simple ? 'Interpretability Mode' : 'Simple Play';
+  // the moves card sits under the board, or fills the right column in simple play
+  if(simple) document.querySelector('.right').appendChild($('movescard'));
+  else $('boardwrap').after($('movescard'));
   if(cur) renderBoard();     // the query ring comes and goes with the mode
   if(simple){
     setDrawerOpen(false);
@@ -2023,6 +2126,12 @@ $('simplebtn').onclick=()=>setSimple(!simple);
 $('guideclose').onclick=()=>{ $('guide').style.display='none'; };
 $('guide').onclick=e=>{ if(e.target.id==='guide') $('guide').style.display='none'; };
 
+// the running sweep's count, like "212 / 480 heads" (ablate_status takes no engine lock)
+async function showSweep(){
+  const s=await API.ablate_status();
+  if(!sweeping || !s.total) return;
+  $('mlnote').innerHTML=`<span class="mpbar"><i style="width:${100*s.done/s.total}%"></i></span>${s.done} / ${s.total} heads`;
+}
 async function updateMoveLens(){
   if(!API || !mlMoves.length || !cur || simple) return;
   if(mlBusy){ mlDirty=true; return; }   // a click landed mid-fetch -> pick it up when we finish
@@ -2051,19 +2160,29 @@ async function updateMoveLens(){
       drawMlChart();
       const pm=mlMoves.find(m=>m.uci===mlPrimary)||mlMoves[0];   // carrier heads = primary move
       const key=`${cur.fen}|${elo}|${pm.uci}`;
-      if(mlGridKey!==key){
+      const slow=MODEL_INFO.device==='cpu' && nb_heads()>SWEEP_AUTO_HEADS;
+      if(mlGridKey===key) renderAblGrid(mlGrid);
+      else if(mlAuto && slow){
+        renderAblGrid(null);
+        $('mlnote').innerHTML=`<button id="sweepbtn">Run the ${nb_heads()}-head sweep</button>`;
+        $('sweepbtn').onclick=()=>{ mlAuto=false; updateMoveLens(); };
+      } else {
         $('mlnote').textContent=`running the ${nb_heads()}-head ablation sweep…`;
         renderAblGrid(null);
-        const g = await API.ablate_grid(elo, pm.uci);
+        sweeping=true;
+        const poll=setInterval(showSweep, 250);
+        let g=null;
+        try{ g = await API.ablate_grid(elo, pm.uci); }
+        finally{ sweeping=false; clearInterval(poll); }
         if(g && !g.error){ mlGrid=g; mlGridKey=key; renderAblGrid(g); }
         else $('mlnote').textContent='sweep failed: '+((g && g.error)||'?');
-      } else renderAblGrid(mlGrid);
+      }
       if(mlNeuKey!==key){                                 // carrier neurons = primary move too
-        $('nnote').textContent='one backward pass over every MLP unit, then exact checks of the top ones…';
+        $('nnote').textContent='one backward pass over every MLP neuron, then exact checks of the top ones…';
         renderNeurons(null);
         const nd = await API.carrier_neurons(elo, pm.uci);
         if(nd && !nd.error){ mlNeu=nd; mlNeuKey=key; renderNeurons(nd); }
-        else $('nnote').textContent='carrier neurons failed: '+((nd && nd.error)||'?');
+        else $('nnote').textContent='causal neurons failed: '+((nd && nd.error)||'?');
       } else renderNeurons(mlNeu);
     } while(mlDirty);
   }catch(e){ console.warn('[lens] move microscope failed', e); }
@@ -2153,7 +2272,7 @@ function drawMlChart(){
   svg.innerHTML=h;
   const pm=series.find(m=>m.uci===mlPrimary)||series[0];
   $('mlhint').textContent = series.length>1 ? 'click a move chip to switch the heads and neurons to it' : 'click more policy moves to compare, up to 4';
-  $('mltitle').innerHTML=`Analyze one move · <b>${pm.san}</b> <span style="color:var(--muted);font-family:var(--mono);font-size:11px">${(MODEL_INFO&&MODEL_INFO.conditioning===false)?'':'elo '+elo+((single&&B)?' vs '+cmpElo:'')}</span>`;
+  $('mlmove').innerHTML=`<b>${pm.san}</b> <span class="sub">${(MODEL_INFO&&MODEL_INFO.conditioning===false)?'':'elo '+elo+((single&&B)?' vs '+cmpElo:'')}</span>`;
 }
 
 function renderAblGrid(g){
@@ -2192,7 +2311,7 @@ function renderAblGrid(g){
       if(g){
         const v=g.deltas[L][hh];
         if(skip(L)){
-          d.title=`L${L}·h${hh}  Δ ${v>=0?'+':''}${v.toFixed(2)} — excluded from carrier attribution`;
+          d.title=`L${L}·h${hh}  Δ ${v>=0?'+':''}${v.toFixed(2)} · last layer, excluded`;
         } else {
           d.style.background=divmap(v/m);
           d.title=`L${L}·h${hh}  Δ ${v>=0?'+':''}${v.toFixed(2)} — ${v<0?'supports':'suppresses'} ${g.san}`;
@@ -2214,8 +2333,7 @@ function renderAblGrid(g){
   }
   if(g && sL>=0) $('mlnote').innerHTML=
     `base logit ${g.base_logit.toFixed(2)} · strongest L${sL}·h${sH} `+
-    `${g.deltas[sL][sH]>=0?'+':''}${g.deltas[sL][sH].toFixed(2)} · `+
-    `blue = carrier, orange = suppressor · L${NO_CARRIER_LAYER} excluded · click a cell → that head · shift+click → steer it`;
+    `${g.deltas[sL][sH]>=0?'+':''}${g.deltas[sL][sH].toFixed(2)}`+KEY;
 }
 
 // cell size for a drawer grid (the causal heads, the top neurons): as large as
@@ -2255,20 +2373,16 @@ function renderNeurons(d){
       `<span class="${cls(t.est)}">Δ ${f(t.est)}</span>`+
       `<span class="${ex==null?'dim':cls(ex)}">${ex==null?'':'exact '+f(ex)}</span>`);
     row.title=`layer ${t.layer} neuron ${t.neuron}`+(IS_BOARD?` · acts most at ${canonToReal(t.peak, cur.turn)}`:'')+` · `+
-      `${(ex!=null?ex:t.est)<0?'carries':'suppresses'} ${d.san} · click to open it in the neuron panel`;
+      `${(ex!=null?ex:t.est)<0?'supports':'suppresses'} ${d.san} · click to open it in the neuron panel`;
     row.dataset.l=t.layer; row.dataset.n=t.neuron;
     if(steerHas('neuron', t.layer, t.neuron)) row.classList.add('picked');
     row.onclick=(ev)=>{ if(steerPick || ev.shiftKey){ steerToggle('neuron', t.layer, t.neuron); return; }
-      nLayer=t.layer; nIdx=t.neuron; updateNeuron(); };
+      nLayer=t.layer; nIdx=t.neuron;
+      if(neurOpen) updateNeuron(); else setNeurons(true); };
     el.appendChild(row);
   });
   renderNet();
-  const NO=noCarrierLayer();
-  $('nnote').innerHTML=`base logit ${d.base_logit.toFixed(2)} · ${d.n_layers}×${d.n_neurons} units scored in one backward pass · `+
-    `Δ = first-order effect of removing the unit on ${d.san}'s logit · blue = carrier, orange = suppressor · `+
-    (IS_BOARD ? 'mini-board = where on the board it acts · '
-              : 'per-square footprints not available yet for this model (its tokens aren\'t board squares) · ')+
-    `L${NO} excluded, as in the head grid · click a row to open it in the neuron panel · shift+click → steer it`;
+  $('nnote').innerHTML=`base logit ${d.base_logit.toFixed(2)} · ${d.n_layers}×${d.n_neurons} neurons scored`+KEY;
 }
 
 /* ---- the network diagram: input squares, one column of dots per MLP layer, output.

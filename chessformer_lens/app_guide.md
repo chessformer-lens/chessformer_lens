@@ -5,7 +5,7 @@ Each model here is a neural network that looks at one chess position and, in a s
 
 Inside, the position is 64 tokens, one per square. They pass through a stack of layers, and each layer has two parts: `attention heads`, where every square gathers information from the other squares (like a knight's square looking at the squares it attacks), and an `MLP` of many `neurons` that is trained to perform some sort of calculations per token. Each part adds its contribution to a running vector per square, the `residual stream`, until at the end a policy head reads the moves off that stream. A move's `logit` is its raw score before the scores are turned into probabilities.
 
-This app takes that whole process apart and let's you play around with the internals. If you would just like to play against a specific model without the internals, click `Simple Play`.
+This app takes that whole process apart and let's you play around with the internals. Hover a `?` for what the panel beside it shows. If you would just like to play against a specific model without the internals, click `Simple Play`.
 
 **Play or Set up a Position**
 Click to move your pieces. Select an Elo for the engine (Maia-3 is created to mimic how HUMANS play at that strength, with all of our innate biases)
@@ -24,8 +24,8 @@ moves are recorded in SAN notation.
 
 **Read the Position**
 
-At the top in the center there is a `Win / Draw / Loss · side to move` stacked bar (`Expected score · side to move` for models with a single value output). 
-Under it is the `Rating (self_elo)` slider: 600-2800, step 25, default 1500; Dragging reevaluates the same position. 
+At the top in the center is the `Rating` slider: 600-2800, step 25, default 1500; Dragging reevaluates the same position. 
+Under it there is a `Win / Draw / Loss · side to move` stacked bar (`Expected score · side to move` for models with a single value output). 
 Under that is the scrollable ranked list: `Policy · N legal moves`: every legal move gets a row (`Win probability · N legal moves` on DeepMind's searchless models, which state a win probability per move and play the best one; they have no logit lens, so the depth curves in "Analyze one move" do not apply to them). 
 
 
@@ -42,7 +42,7 @@ Select a square on the right to set the query for the three boards, labeled:
 signed `Δ = p(ablated) − p(clean)` — the moves the head was suppressing rise to the top, the ones it was holding up sink.
 While the toggle is on, a slider beside it sets the head's strength instead of removing it outright (activation steering): 0 removes the write, 1 is the clean model, 2 doubles it, −1 flips it — a knight-move head at ×3 makes the model see forks everywhere. The Neurons panel has the same slider for one neuron.
 
-The `Neurons` panel to the right does the same for one MLP neuron. A network diagram shows one column of dots per MLP layer. Click a column to pick the layer, a dot to pick the neuron. The dots in the selected layer are its most active units on this position (by peak activation over the squares, the same score the many-positions tab ranks by). Below, the neuron's activation on every square, and `Ablate / steer this neuron` removes its exact write on every square.
+The `Neurons` panel does the same for one MLP neuron. It stays hidden until you press `Neurons ▸` in the attention panel or click a row in the causal-neurons list, and `✕` hides it again. A network diagram shows one column of dots per MLP layer. Click a column to pick the layer, a dot to pick the neuron. The dots in the selected layer are its most active neurons on this position (by peak activation over the squares, the same score the many-positions tab ranks by). Below, the neuron's activation on every square, and `Ablate / steer this neuron` removes its exact write on every square.
 
 For models whose tokens aren't board squares, the attention boards and the neuron's activation board are replaced by a "not available yet" notice; the chips and both ablation toggles still work.
 
@@ -54,13 +54,13 @@ For models whose tokens aren't board squares, the attention boards and the neuro
 
 
 
-One drawer, `Analyze one move`, docked at the bottom with a `▲ pull up` grip. The side panels run 1.5 inches below the board; when the drawer opens it rises an inch above the board's bottom edge and the whole layout above scales down to make room, so nothing is ever covered. `Escape` closes it. Click up to 4 policy moves to open it. Its three sections sit side by side and all describe the primary move (click a move chip to change it):
+One drawer, `Analyze one move`, docked at the bottom with a `▲ pull up` grip. The side panels run 1.5 inches below the board; when the drawer opens it rises an inch above the board's bottom edge and the whole layout above scales down to make room, so nothing is ever covered. `Escape` closes it. The model's top move is analyzed when the app opens, so the drawer is already filled: pull it up, or click up to 4 policy moves to compare them. Its three sections sit side by side and all describe the primary move (click a move chip to change it):
 
-`Logit lens` — the move's logit at every readout point of the forward pass (the logit lens narrowed to one policy entry); a marker shows from where the move sustains rank 1; per-dot hover, ex: `b3 mlp · logit 4.21 · p 38.2% · rank 1/31`.
+`Logit lens` — the move's logit at every readout point of the forward pass (the logit lens narrowed to one policy entry); a marker shows from where the move sustains rank 1; per-dot hover, ex: `m3 · logit 4.21 · p 38.2% · rank 1/31`.
 
-`Causal heads` — (layers × heads) forward passes, each with one head's exact residual write removed, recording `Δlogit = ablated − clean`. Hover for exact values; the largest-|Δ| head is ringed red; click a cell to open that head in the attention panel. The final layer is dimmed and striped, excluded from carrier attribution, because it writes straight to the logits and muddles the earlier structure.
+`Causal heads`: (layers × heads) forward passes, each with one head's exact residual write removed, recording `Δlogit = ablated − clean`. A count such as `212 / 480 heads` shows how far the sweep is. On a large model on CPU the sweep for the move picked at startup waits for `Run the 480-head sweep`. Hover for exact values; the largest-|Δ| head is ringed red; click a cell to open that head in the attention panel. The final layer is dimmed and striped, excluded from the attribution, because it writes straight to the logits and muddles the earlier structure.
 
-`Causal neurons` — the same question at neuron grain. Ablating every MLP unit one by one is computationally unfeasible so every unit is scored at once by attribution patching, `Δlogit ≈ −∂logit/∂h · h`, the first-order effect of removing it, from one backward pass. Each row carries a mini-board of where on the board the unit does its work (not shown for models whose tokens aren't squares). Same colors as the head grid: blue carries the move, orange suppresses it. 
+`Causal neurons`: the same question at neuron grain. Ablating every MLP neuron one by one is computationally unfeasible so every neuron is scored at once by attribution patching, `Δlogit ≈ −∂logit/∂h · h`, the first-order effect of removing it, from one backward pass. Each row carries a mini-board of where on the board the neuron does its work (not shown for models whose tokens aren't squares). Same colors as the head grid: blue supports the move, orange suppresses it. 
 
 Under the logit-lens curve, a strip shows the model's own top move at every readout point, so you can see when the played move takes over from what the early layers favored.
 

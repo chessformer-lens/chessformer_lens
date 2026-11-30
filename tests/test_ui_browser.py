@@ -33,8 +33,9 @@ pytestmark = pytest.mark.skipif(
 
 HERE = Path(__file__).resolve().parent
 
-# After boot: open the move microscope on the top move, ablate head L0·h0, then
-# report what the page shows.
+# After boot the top move is already analyzed, with the drawer down and the neuron
+# panel hidden. Click the top move (drawer up), a causal neuron (panel open), ablate
+# head L0·h0, then report what the page shows.
 INTERACT = r"""
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -42,12 +43,19 @@ INTERACT = r"""
   const vis = id => $(id) ? getComputedStyle($(id)).display : 'missing';
   for (let i = 0; i < 400 && !booted; i++) await wait(100);
   await wait(2500);
+  const auto = mlMoves.length, drawerStart = $('mlens').classList.contains('open'),
+        neurStart = getComputedStyle(document.querySelector('.neur')).display;
   const top = document.querySelector('#policy .prow');
   if (top) top.click();
   await wait(6000);
+  const row = document.querySelector('#nrows .nrow');
+  if (row) row.click();
+  await wait(2000);
   $('ablbtn').click();
   await wait(4000);
   console.log('DIAG ' + JSON.stringify({
+    auto, drawerStart, neurStart, analyzed: mlMoves.length, drawer: $('mlens').classList.contains('open'),
+    neur: getComputedStyle(document.querySelector('.neur')).display,
     is_board: IS_BOARD,
     att_cells: $('att_qk').children.length + $('att_gab').children.length + $('att_sum').children.length,
     neuron_cells: $('att_neuron').children.length,
@@ -140,6 +148,29 @@ def test_non_board_model_shows_notices_and_draws_no_board(tmp_path):
     assert diag["grid_cells"] > 0 and diag["curve_points"] > 0
     assert diag["carrier_rows"] > 0 and diag["carrier_canvases"] == 0
     assert "attention" not in calls and "neuron" not in calls
+    assert diag["auto"] == 1 and not diag["drawerStart"]         # the top move, analyzed on load
+    assert diag["analyzed"] == 1 and diag["drawer"]              # its click pulled the drawer up
+    assert diag["neurStart"] == "none" and diag["neur"] != "none" and "neurons_overview" in calls
+
+
+# Left alone, the hidden neuron panel asks the engine for nothing.
+IDLE = r"""
+(async () => {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 400 && !booted; i++) await wait(100);
+  await wait(3000);
+  console.log('DIAG ' + JSON.stringify({neur: getComputedStyle(document.querySelector('.neur')).display,
+    grid_cells: document.querySelectorAll('#ablgrid .agc.cell').length}));
+})();
+"""
+
+
+def test_hidden_neuron_panel_asks_for_nothing(tmp_path):
+    diag, errors, calls = run_page(tmp_path, "toy", IDLE)
+    assert not errors
+    assert diag["neur"] == "none" and diag["grid_cells"] > 0     # the sweep ran for the move picked on load
+    assert "neurons_overview" not in calls and "neuron" not in calls
+    assert "ablate_grid" in calls and "carrier_neurons" in calls
 
 
 def test_board_model_draws_its_boards(tmp_path):

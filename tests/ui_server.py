@@ -7,6 +7,7 @@ ALIAS "-" starts with no model (the picker). EXTRA_JS is appended to the page;
 every bridge call's method name is appended to CALLS_LOG.
 """
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,6 +37,9 @@ class Logged(Handler):
                 fh.write(name + "\n")
 
 
-server = make_server(LensApi(alias=alias), "127.0.0.1", port, handler=Logged, extra_js=extra)
+api = LensApi(alias=alias)
+while api._loading:          # serve once the model is in: Chrome's virtual time would outrun a slow load
+    time.sleep(.05)
+server = make_server(api, "127.0.0.1", port, handler=Logged, extra_js=extra)
 server.RequestHandlerClass.html = server.RequestHandlerClass.html.replace("<head>", "<head>" + ERRORS, 1)
 server.serve_forever()
