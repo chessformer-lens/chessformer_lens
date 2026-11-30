@@ -522,7 +522,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
       </div>
       <div class="tokmsg" id="attmsg">Attention view not available yet for this model: its stream
         is not the 64 squares alone. Board views for its square tokens are planned. Head
-        ablation and the carrier-head grid still work, and eng.attention()
+        ablation and the causal-heads grid still work, and eng.attention()
         returns the full matrices in a notebook.</div>
       <div class="attset" id="attset">
         <div class="attpair">
@@ -652,6 +652,7 @@ let tipEl=null, tipTimer=null;
 function showTip(el){
   const tip=$('tip'), r=el.getBoundingClientRect();
   tip.textContent=el.dataset.tip;
+  tip.style.left='0px'; tip.style.top='0px';     // measured at full width, not in the strip right of the last tooltip
   tip.style.display='block';
   let top=r.bottom+6;
   if(top+tip.offsetHeight>window.innerHeight-6) top=r.top-tip.offsetHeight-6;    // no room below: above
@@ -776,7 +777,9 @@ async function chooseModel(alias){
   if(!alias || !API) return;
   $('pickererr').textContent='';
   if(steerSet.length){ steerSet=[]; renderSteerBar(); ablData=null; ablKey=null; }   // its heads may not exist on the new model
-  const info = await API.load_model(alias);
+  let info;
+  try{ info = await API.load_model(alias); }
+  catch(e){ info = {error: 'Could not load '+alias+': '+(e && e.message ? e.message : e)}; }   // a public server refuses load_model
   if(info.error && !info.loading){ $('pickererr').textContent = info.error; return; }
   $('picker').style.display='none';
   const r=pickResolve; pickResolve=null;
@@ -1474,7 +1477,6 @@ function renderMpGrid(){
       el.appendChild(d);
     }
   });
-  const sel=mpSel ? `selected L${mpSel.layer}·n${mpSel.neuron} · ` : '';
   $('mpnote').textContent=mpSel ? `selected L${mpSel.layer}·n${mpSel.neuron}` : '';
 }
 function mpPick(L, n){
@@ -1923,11 +1925,14 @@ function ensureAttUi(info){    // idempotent: builds the boards + chips once
 function fitLayout(){
   const bw=$('boardwrap'), dr=$('mlens'); if(!bw || !dr) return;
   // layout geometry (offset*, unaffected by the open-state scale transform)
-  const boardBottom=bw.offsetTop+bw.offsetHeight, colBottom=boardBottom+(simple?0:EXTRA);
+  // with the drawer up .wrap is the offset parent, so its own top (the header) is added back
+  let head=0;
+  if(bw.offsetParent!==document.body) head=bw.offsetParent.offsetTop;
+  const boardBottom=head+bw.offsetTop+bw.offsetHeight, colBottom=boardBottom+(simple?0:EXTRA);
   let wrapTop=16;
   document.querySelectorAll('.right, .arch, .neur').forEach(col=>{
-    wrapTop=col.offsetTop;
-    col.style.height=Math.max(220, colBottom-col.offsetTop)+'px';
+    wrapTop=head+col.offsetTop;
+    col.style.height=Math.max(220, colBottom-wrapTop)+'px';
   });
   // open, the drawer's top edge sits RAISE above the board's bottom edge; the top
   // layout scales so the columns' bottom edge (and the board's) ends above it
@@ -2034,6 +2039,7 @@ let mlPrimary=null;    // uci whose carrier-head grid + title are shown
 let mlDataB=null;      // elo-B overlay (single-move mode only)
 let mlGrid=null, mlGridKey=null, mlBusy=false, mlDirty=false;
 let mlAuto=false;      // the move was picked by the page on load, not clicked
+let mlAutoFen=null;    // the position it was picked on
 let sweeping=false;    // a head sweep is running (its progress is polled, see showSweep)
 // on CPU a model with more heads than this waits for a click before its sweep
 // (BT4's 480 heads took 19 s on a 6-thread laptop CPU, Maia-3 5M's 64 took 0.4 s)
@@ -2051,6 +2057,8 @@ function markLensedRows(){
 }
 function openMoveLens(uci, san, auto=false){   // click toggles a move in/out of the comparison
   if(mpTab) mpOn(false);
+  // drawer down: the first click replaces the page's own pick
+  if(mlAuto && !auto && !$('mlens').classList.contains('open') && !mlMoves.some(m=>m.uci===uci)){ mlMoves=[]; mlPrimary=null; }
   mlAuto=auto;
   const i=mlMoves.findIndex(m=>m.uci===uci);
   if(i>=0 && !$('mlens').classList.contains('open')){    // analyzed already, drawer down: show it
@@ -2065,6 +2073,7 @@ function openMoveLens(uci, san, auto=false){   // click toggles a move in/out of
     const used=mlMoves.map(m=>m.color);
     const color=MLCOLORS.find(c=>!used.includes(c))||MLCOLORS[mlMoves.length%MLCOLORS.length];
     mlMoves.push({uci, san, color, steps:null, n_legal:0});
+    if(auto) mlAutoFen=cur.fen;
     if(!mlPrimary) mlPrimary=uci;
   }
   if(!auto) setDrawerOpen(true);       // pull the microscope up; the layout above shrinks to make room
@@ -2111,7 +2120,11 @@ function setSimple(on){
     steerSet=[]; ablOn=false; nablOn=false;
     renderSteerBar(); updateAblation(); updateNeuronAblation();
   } else {
-    probe();      // the policy chart missed the last moves; this also refreshes the panels
+    // the policy chart missed the last moves; this also refreshes the panels.
+    // Started in simple play, nothing was picked on load: pick the top move now
+    probe().then(()=>{
+      if(!simple && mlAutoFen===null && !mlMoves.length && cur && cur.policy && cur.policy.length) openMoveLens(cur.policy[0].uci, cur.policy[0].san, true);
+    });
   }
   fitLayout();
 }
@@ -2133,6 +2146,8 @@ async function updateMoveLens(){
     do{
       mlDirty=false;
       if(cur.game_over){ closeMoveLens(); return; }
+      // the page's own pick belongs to the position it was made on: dropped once the game moves on with the drawer down
+      if(mlAuto && cur.fen!==mlAutoFen && !$('mlens').classList.contains('open')){ closeMoveLens(); return; }
       mlMoves = mlMoves.filter(m=>cur.legal_moves.includes(m.uci));   // drop any now-illegal
       if(!mlMoves.length){ closeMoveLens(); return; }
       if(!mlMoves.some(m=>m.uci===mlPrimary)) mlPrimary=mlMoves[0].uci;
@@ -2178,6 +2193,7 @@ async function updateMoveLens(){
         else $('nnote').textContent='causal neurons failed: '+((nd && nd.error)||'?');
       } else renderNeurons(mlNeu);
     } while(mlDirty);
+    if(!mlMoves.length) showMicroscopeEmpty();     // closed while a fetch was out
   }catch(e){ console.warn('[lens] move microscope failed', e); }
   finally{ mlBusy=false; }
   markLensedRows();

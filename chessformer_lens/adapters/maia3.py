@@ -43,7 +43,7 @@ def download_maia3(m, spec):
         def update(self, n=1):
             self.bytes_done += n
             # Hugging Face may run two bars (network and disk): show the further one
-            DOWNLOAD["done"] = max(DOWNLOAD["done"], self.bytes_done)
+            DOWNLOAD["done"] = max(DOWNLOAD.get("done", 0), self.bytes_done)
             return super().update(n)
 
     if spec.checkpoint_filename is None:

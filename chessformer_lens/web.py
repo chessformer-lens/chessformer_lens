@@ -177,6 +177,11 @@ class Handler(BaseHTTPRequestHandler):
             res = getattr(api, name)(*args)
         except Exception as exc:                   # the page's promise rejects
             res = {"__exc__": f"{type(exc).__name__}: {exc}"}
+        if api is not self.api:
+            with self.sessions_lock:
+                dropped = self.sessions.get(self.headers.get(TOKEN_HEADER, "")) is not api
+            if dropped:
+                api.scan_stop()                    # the board was dropped while this call ran
         self._json(res)
 
     def called(self, name):

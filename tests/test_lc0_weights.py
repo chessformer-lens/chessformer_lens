@@ -4,6 +4,7 @@ import hashlib
 import shutil
 import http.server
 import threading
+import urllib.error
 from functools import partial
 
 import chess
@@ -11,7 +12,7 @@ import pytest
 
 import battery
 
-from chessformer_lens import engine
+from chessformer_lens import core, engine
 from chessformer_lens.adapters import lc0
 
 
@@ -97,6 +98,15 @@ def test_download_checks_the_hash(dirs, served, monkeypatch):
     with pytest.raises(RuntimeError, match="checksum"):
         lc0.download_lc0_net("bt4")
     assert not list((dirs / "cache").iterdir())             # nothing half-written left behind
+
+
+def test_failed_download_leaves_no_progress(dirs, served, monkeypatch):
+    url, payload = served
+    missing = {**lc0._LC0_NETS["bt4"], "url": url + ".missing", "size": len(payload)}      # a 404
+    monkeypatch.setitem(lc0._LC0_NETS, "bt4", missing)
+    with pytest.raises(urllib.error.HTTPError):
+        lc0.download_lc0_net("bt4")
+    assert core.DOWNLOAD == {}                              # the loading screen shows no stale bytes
 
 
 def test_no_download_refuses(dirs, monkeypatch):

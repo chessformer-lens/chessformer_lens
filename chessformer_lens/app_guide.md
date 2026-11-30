@@ -54,9 +54,9 @@ For models whose tokens aren't board squares, the attention boards and the neuro
 
 
 
-One drawer, `Analyze one move`, docked at the bottom with a `▲ pull up` grip. The side panels run 1.5 inches below the board; when the drawer opens it rises an inch above the board's bottom edge and the whole layout above scales down to make room, so nothing is ever covered. `Escape` closes it. The model's top move is analyzed when the app opens, so the drawer is already filled: pull it up, or click up to 4 policy moves to compare them. Its three sections sit side by side and all describe the primary move (click a move chip to change it):
+One drawer, `Analyze one move`, docked at the bottom with a `▲ pull up` grip. The side panels run 1.5 inches below the board; when the drawer opens it rises an inch above the board's bottom edge and the whole layout above scales down to make room, so nothing is ever covered. `Escape` closes it. The model's top move is analyzed when the app opens, so the drawer starts filled until the first move is played: pull it up to keep following that move, or click a policy move to analyze that one, then up to 4 to compare. Its three sections sit side by side and all describe the primary move (click a move chip to change it):
 
-`Logit lens` — the move's logit at every readout point of the forward pass (the logit lens narrowed to one policy entry); a marker shows from where the move sustains rank 1; per-dot hover, ex: `m3 · logit 4.21 · p 38.2% · rank 1/31`.
+`Logit lens`: the move's logit at every readout point of the forward pass (the logit lens narrowed to one policy entry); a marker shows from where the move sustains rank 1; per-dot hover, ex: `m3 · logit 4.21 · p 38.2% · rank 1/31`.
 
 `Causal heads`: (layers × heads) forward passes, each with one head's exact residual write removed, recording `Δlogit = ablated − clean`. A count such as `212 / 480 heads` shows how far the sweep is. On a large model on CPU the sweep for the move picked at startup waits for `Run the 480-head sweep`. Hover for exact values; the largest-|Δ| head is ringed red; click a cell to open that head in the attention panel. The final layer is dimmed and striped, excluded from the attribution, because it writes straight to the logits and muddles the earlier structure.
 

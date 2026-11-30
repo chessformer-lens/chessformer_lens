@@ -731,15 +731,18 @@ def download_lc0_net(name, dest_dir=None):
     req = urllib.request.Request(net["url"], headers={"User-Agent": "chessformer_lens"})
     digest, done, shown = hashlib.sha256(), 0, 0
     DOWNLOAD.update(done=0, total=net["size"])
-    with urllib.request.urlopen(req, context=ctx, timeout=60) as resp, open(part, "wb") as fh:
-        while chunk := resp.read(1 << 20):
-            fh.write(chunk)
-            digest.update(chunk)
-            done += len(chunk)
-            DOWNLOAD["done"] = done
-            if done * 10 // net["size"] > shown:
-                shown = done * 10 // net["size"]
-                print(f"  {min(100, shown * 10)}%", end="\n" if shown >= 10 else "", flush=True)
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=60) as resp, open(part, "wb") as fh:
+            while chunk := resp.read(1 << 20):
+                fh.write(chunk)
+                digest.update(chunk)
+                done += len(chunk)
+                DOWNLOAD["done"] = done
+                if done * 10 // net["size"] > shown:
+                    shown = done * 10 // net["size"]
+                    print(f"  {min(100, shown * 10)}%", end="\n" if shown >= 10 else "", flush=True)
+    finally:
+        DOWNLOAD.clear()
     if digest.hexdigest() != net["sha256"]:
         part.unlink(missing_ok=True)
         raise RuntimeError(f"{net['file']}: checksum mismatch after download; try again")
