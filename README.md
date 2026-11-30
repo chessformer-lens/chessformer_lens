@@ -13,7 +13,7 @@ Created by [David Litman](https://davidlitman.com).
 
 
 ![The app: analyzing the Opera Game queen sacrifice, opening and steering the head that carries it, then playing the mate](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/demo.gif)
-*Maia-3 23M at rating 2400 finds the Opera Game queen sacrifice, 16. Qb8+. Removing one attention head (layer 2, head 15) makes it miss the move.*
+*Maia-3 at rating 2400 finds the famous Opera Game queen sacrifice: Qb8+. Steering just one of its 128 attention heads, L2H15, makes it miss the move.*
 
 ---
 
@@ -33,7 +33,7 @@ or Clone if you want to edit the code:
 ```bash
 git clone https://github.com/chessformer-lens/chessformer_lens
 cd chessformer_lens
-pip install -r requirements.txt
+pip install -e .
 ```
 ---
 ## Demo:
@@ -62,7 +62,7 @@ This repo's core is **one engine** with **three frontends**:
 - `interp_plot.py`
 - `interp_widget.py`
 
-Every important module is thoroughly documented (by a human!).
+Every important module is thoroughly documented (by a human!). The engine's methods are listed in [`engine_guide.md`](https://github.com/chessformer-lens/chessformer_lens/blob/main/engine_guide.md).
 
 ---
 ## Leela Chess Zero

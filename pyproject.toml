@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chessformer_lens"
-version = "3.2"
+version = "3.5"
 description = "An interpretability lens and visualizer for chess transformers (Maia-3, Lc0 BT4 and DeepMind searchless backends)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,7 +40,7 @@ classifiers = [
 
 # `maia3` (the Maia-3 model code that engine.py imports) is deliberately absent:
 # it is not on PyPI, and PyPI rejects direct git URLs in dependency metadata.
-# Install it alongside this package -- see the README, or requirements.txt:
+# Install it alongside this package -- see the README:
 #     pip install https://github.com/CSSLab/maia3/archive/1e13597c42d4858b7cfd7cfdae01e297263364b2.zip
 dependencies = [
     # >=2.4 is maia3's floor, not ours: maia3/models.py imports torch.nn.RMSNorm,
