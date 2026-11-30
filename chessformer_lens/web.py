@@ -17,10 +17,11 @@ Only LensApi's public methods are reachable. In Colab the page opens through
 Colab's port proxy in a new window (the app needs about 1400x780, more than a
 cell gives it); elsewhere in your default browser.
 
-One model and one board per server: a local tool, not a site for many users.
-It listens on 127.0.0.1 unless told otherwise. `host="0.0.0.0"` puts the
-whole API on your network, including loading models, which can download
-weights. Other websites open in your browser can't drive it: every call
+One model per server. On 127.0.0.1 (the default) there is one board too: a
+local tool. `host="0.0.0.0"` puts the whole API on your network, including
+loading models, which can download weights; there every page load gets its
+own board on the one engine (see `MAX_SESSIONS`), so visitors don't move each
+other's pieces. Other websites open in your browser can't drive it: every call
 carries a per-server token in a custom header (so a cross-site request would
 need a CORS preflight, which this server never grants), and on 127.0.0.1 a
 request must name the loopback host (no DNS rebinding).
@@ -44,12 +45,17 @@ window.pywebview = {api: new Proxy({}, {get: (_, name) => async (...args) => {
   const r = await fetch('/api/' + name, {method: 'POST', body: JSON.stringify(args),
                                          headers: {'X-Chessformer-Token': '__TOKEN__'}});
   const j = await r.json();
+  if (r.status === 403 && j && j.expired)
+    document.body.innerHTML = '<p style="margin:3em;font:16px sans-serif;color:#ccc">' +
+      'This session has expired. <a style="color:#8ab4f8" href="">Reload the page</a> for a new board.</p>';
   if (!r.ok || (j && j.__exc__)) throw new Error(j && (j.__exc__ || j.error) || r.statusText);
   return j;
 }})};
 </script>"""
 TOKEN_HEADER = "X-Chessformer-Token"
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
+MAX_SESSIONS = 16      # boards a public server keeps; past it the longest-idle one is dropped
+MAX_WAITING = 256      # page loads kept that have made no call yet (a crawler never does)
 
 
 def page(token: str, extra_js: str = "") -> str:
@@ -68,13 +74,16 @@ def public_methods(api) -> frozenset:
 
 class Handler(BaseHTTPRequestHandler):
     """GET / serves the page; POST /api/<method> calls the bridge. A server
-    made by `make_server` sets `api`, `html`, `allowed`, `token` and
-    `check_host` on its own subclass."""
+    made by `make_server` sets `api`, `html`, `allowed`, `token`, `check_host`
+    and `sessions` on its own subclass."""
     api = None
     html = ""
     allowed = frozenset()
     token = ""
     check_host = True
+    sessions = None        # per-visitor boards {token: LensApi}, longest idle first; None = one shared board
+    waiting = None         # page loads that have made no call yet {token: None}, oldest first
+    sessions_lock = None
 
     def log_message(self, *_):
         pass
@@ -106,16 +115,50 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._host_ok():
             return
-        if self.path.split("?", 1)[0] in ("/", "/index.html"):
+        if self.path.split("?", 1)[0] not in ("/", "/index.html"):
+            self._json({"error": "not found"}, 404)
+        elif self.sessions is None:
             self._send(self.html, "text/html; charset=utf-8")
         else:
-            self._json({"error": "not found"}, 404)
+            # a new visitor: the same page under a token of its own
+            token = secrets.token_urlsafe(24)
+            with self.sessions_lock:
+                self.waiting[token] = None
+                if len(self.waiting) > MAX_WAITING:
+                    del self.waiting[next(iter(self.waiting))]
+            self._send(self.html.replace(self.token, token), "text/html; charset=utf-8")
+
+    def _session(self, token):
+        """The LensApi behind `token`, or None if the token is unknown. A
+        visitor's own LensApi (own board and scan, on the server's engine and
+        lock) is made at their first call once the model is ready; until then
+        every page talks to the one that is loading it."""
+        if secrets.compare_digest(token, self.token):
+            return self.api
+        if self.sessions is None:
+            return None
+        with self.sessions_lock:
+            if token in self.sessions:
+                api = self.sessions.pop(token)
+                self.sessions[token] = api          # back in last: the most recently used
+                return api
+            if token not in self.waiting:
+                return None
+            if not self.api.ready:
+                return self.api
+            del self.waiting[token]
+            api = LensApi(engine=self.api.engine, simple=self.api.simple, lock=self.api._lock)
+            self.sessions[token] = api
+            if len(self.sessions) > MAX_SESSIONS:
+                self.sessions.pop(next(iter(self.sessions))).scan_stop()
+            return api
 
     def do_POST(self):
         if not self._host_ok():
             return
-        if not secrets.compare_digest(self.headers.get(TOKEN_HEADER, ""), self.token):
-            self._json({"error": "missing or wrong token"}, 403)
+        api = self._session(self.headers.get(TOKEN_HEADER, ""))
+        if api is None:
+            self._json({"error": "missing or wrong token", "expired": self.sessions is not None}, 403)
             return
         name = self.path[len("/api/"):] if self.path.startswith("/api/") else ""
         if name not in self.allowed:
@@ -131,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.called(name)
         try:
-            res = getattr(self.api, name)(*args)
+            res = getattr(api, name)(*args)
         except Exception as exc:                   # the page's promise rejects
             res = {"__exc__": f"{type(exc).__name__}: {exc}"}
         self._json(res)
@@ -140,16 +183,27 @@ class Handler(BaseHTTPRequestHandler):
         """Hook for subclasses (the browser tests log every call)."""
 
 
-def make_server(api=None, host="127.0.0.1", port=0, *, handler=Handler, extra_js=""):
+def make_server(api=None, host="127.0.0.1", port=0, *, handler=Handler, extra_js="",
+                sessions=None):
     """A ThreadingHTTPServer for `api` (a LensApi; a new one, with no model, if
     None). port=0 picks a free port; the server's `url` says which, and
-    `token` is what the page sends with every call."""
+    `token` is what the page sends with every call. `sessions`: give every
+    page load its own board (default: only off 127.0.0.1)."""
     api = api if api is not None else LensApi()
     token = secrets.token_urlsafe(24)
     loopback = host in ("127.0.0.1", "localhost", "::1")
+    if sessions is None:
+        sessions = not loopback
+    allowed = public_methods(api)
+    boards = None
+    if sessions:
+        boards = {}
+        if api.alias:
+            allowed = allowed - {"load_model"}      # a public server keeps the model it was started with
     cls = type("BoundHandler", (handler,), {
-        "api": api, "html": page(token, extra_js), "allowed": public_methods(api),
-        "token": token, "check_host": loopback and not _colab()})
+        "api": api, "html": page(token, extra_js), "allowed": allowed,
+        "token": token, "check_host": loopback and not _colab(),
+        "sessions": boards, "waiting": {}, "sessions_lock": threading.Lock()})
     server = ThreadingHTTPServer((host, port), cls)
     server.daemon_threads = True
     shown = "127.0.0.1" if host in ("", "0.0.0.0", "::") else host

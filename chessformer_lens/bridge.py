@@ -20,7 +20,7 @@ from pathlib import Path
 
 import chess
 
-from .core import available_models, sample_from_logits
+from .core import DOWNLOAD, available_models, sample_from_logits
 from .engine import (LeelaEngine, NeuronScan, find_lc0, load_engine, load_positions,
                      ordinary_positions, resolve_engine)
 
@@ -64,10 +64,11 @@ class LensApi:
     `compare_residual` are not wired to any control — they're kept as a stable
     surface for poking at the model from the webview console."""
 
-    def __init__(self, alias=None, engine=None, simple=False):
+    def __init__(self, alias=None, engine=None, simple=False, lock=None):
         """`engine`: an engine already loaded (a notebook's), used as is.
         `simple`: open in simple play (the page hides the interpretability
-        panels and never asks for them; the engine only plays and evaluates)."""
+        panels and never asks for them; the engine only plays and evaluates).
+        `lock`: the engine's lock, when several LensApi share one engine (web.py)."""
         self.engine = engine
         self.simple = bool(simple)
         self.ready = engine is not None
@@ -84,11 +85,12 @@ class LensApi:
         self.human = chess.WHITE
         self.human_both = False
         self.san_history = []
-        self._lock = threading.Lock()
+        self._lock = lock or threading.Lock()
         self._loading = False
         self._game_return = None       # the game to go back to while a scanned or PV position is shown
         self._search = None            # the last search: {root board, result} (see `search`)
         self._scan = None              # the last "many positions" scan (see `scan_start`)
+        self._sweep = {"done": 0, "total": 0}    # heads ablated so far in the running `ablate_grid`
         self._scan_mutex = threading.Lock()
         self._scan_ids = itertools.count(1)
         if self.alias and not self.ready:
@@ -121,6 +123,7 @@ class LensApi:
             _log("MODEL LOAD FAILED:\n" + traceback.format_exc())
         finally:
             self._loading = False
+            DOWNLOAD.clear()
 
     # ----- choosing a model -------------------------------------------------
     def models(self):
@@ -156,6 +159,7 @@ class LensApi:
             # no model named yet: the page shows the picker
             "needs_model": self.alias is None and not self.ready,
             "loading": self._loading,
+            "download": dict(DOWNLOAD),    # {done, total} bytes while weights download
             # `target` is known immediately (before load) so the loading screen
             # can name the model; `alias` is the confirmed name once ready.
             "target": self.target_name,
@@ -578,11 +582,21 @@ class LensApi:
             return {"error": "game over"}
         if not self._is_legal(uci):
             return {"error": f"not a legal move here: {uci}"}
+        sweep = self._sweep = {"done": 0, "total": 0}
+
+        def count(done, total):
+            sweep.update(done=done, total=total)
+
         try:
             with self._lock:
-                return self.engine.ablate_grid(b, self_elo=int(elo), uci=uci)
+                return self.engine.ablate_grid(b, self_elo=int(elo), uci=uci, progress=count)
         except Exception as exc:  # e.g. the head-write reconstruction assert
             return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def ablate_status(self):
+        """How far the running `ablate_grid` is: {done, total} in heads (total
+        0 while it waits for the engine). Takes no lock."""
+        return dict(self._sweep)
 
     def neuron(self, elo=1500, layer=0, neuron=0):
         """One MLP unit's activation on every token (engine.neuron_activation)."""

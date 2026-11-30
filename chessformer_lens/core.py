@@ -597,6 +597,10 @@ _USER_ADAPTERS: list = []      # register_adapter / entry points, most recent fi
 _BUILTIN_ADAPTERS: list = []   # chessformer_lens.adapters, in priority order
 _LOADED = False
 
+# the weights download running now, for the app's loading screen:
+# {"done": bytes, "total": bytes}, empty when there is none
+DOWNLOAD = {}
+
 
 def register_adapter(cls):
     """Class decorator: make `cls` resolvable by alias. Adapters registered this

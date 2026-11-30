@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.request
 
@@ -27,8 +28,10 @@ def server(monkeypatch, tmp_path):
 def call(srv, name, *args, token=True, host=None, body=None):
     req = urllib.request.Request(srv.url + "api/" + name, method="POST",
                                  data=body if body is not None else json.dumps(args).encode())
+    if token is True:
+        token = srv.token
     if token:
-        req.add_header(web.TOKEN_HEADER, srv.token)
+        req.add_header(web.TOKEN_HEADER, token)
     if host:
         req.add_header("Host", host)
     try:
@@ -65,6 +68,36 @@ def test_refusals(server):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(server.url + "secret.txt", timeout=10)
     assert e.value.code == 404
+
+
+def test_sessions_give_each_page_its_own_board(monkeypatch):
+    from chessformer_lens.bridge import LensApi
+    from chessformer_lens.engine import load_engine
+    monkeypatch.setattr(web, "MAX_SESSIONS", 2)
+    srv = web.make_server(LensApi(engine=load_engine("toy")), sessions=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    def visit():
+        html = urllib.request.urlopen(srv.url, timeout=10).read().decode()
+        return re.search(r"'X-Chessformer-Token': '([^']+)'", html).group(1)
+
+    try:
+        first, second = visit(), visit()
+        assert len({first, second, srv.token}) == 3
+        # the same opening move is legal on both boards, and the server's own board never moves
+        assert call(srv, "human_move", "e2e4", token=first)[1]["san_history"] == ["e4"]
+        assert call(srv, "human_move", "e2e4", token=second)[1]["san_history"] == ["e4"]
+        assert srv.api.board.move_stack == []
+        visit()                                          # a page that never calls takes no board
+        assert call(srv, "info", token=first)[0] == 200
+        assert call(srv, "info", token=visit())[0] == 200    # a third board drops the longest idle: the second
+        code, res = call(srv, "info", token=second)
+        assert code == 403 and res["expired"]
+        assert call(srv, "info", token=first)[0] == 200
+        assert call(srv, "load_model", "toy-causal", token=first)[0] == 404   # the model is fixed
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_public_methods_are_the_bridge():

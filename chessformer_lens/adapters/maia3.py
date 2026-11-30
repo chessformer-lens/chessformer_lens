@@ -22,9 +22,41 @@ from collections import deque
 
 import torch
 
-from ..core import (ArchSpec, Capabilities, HeadOutputs, ModelAdapter, PolicyVocab,
+from ..core import (DOWNLOAD, ArchSpec, Capabilities, HeadOutputs, ModelAdapter, PolicyVocab,
                     ValueEstimate, _register_builtin, pick_device)
 from .smolgen import GabAccess, decompose
+
+def download_maia3(m, spec):
+    """Download `spec`'s checkpoint into the Hugging Face cache and return its
+    path, counting bytes into `DOWNLOAD` for the app's loading screen. maia3's
+    own resolver has no progress hook, so a named file is fetched with
+    hf_hub_download directly; anything else goes through the resolver."""
+    from huggingface_hub import hf_hub_download
+    from huggingface_hub.utils import tqdm as hub_tqdm
+
+    class CountingBar(hub_tqdm):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.bytes_done = 0           # tqdm's own n stays 0 when there is no terminal
+            DOWNLOAD["total"] = kwargs.get("total")
+
+        def update(self, n=1):
+            self.bytes_done += n
+            # Hugging Face may run two bars (network and disk): show the further one
+            DOWNLOAD["done"] = max(DOWNLOAD["done"], self.bytes_done)
+            return super().update(n)
+
+    if spec.checkpoint_filename is None:
+        return m.registry.resolve_checkpoint_path(spec, local_files_only=False)
+    DOWNLOAD.update(done=0, total=None)
+    try:
+        return hf_hub_download(repo_id=spec.repo_id, filename=spec.checkpoint_filename,
+                               revision=spec.revision, tqdm_class=CountingBar)
+    except TypeError:                     # a huggingface_hub from before tqdm_class
+        return m.registry.resolve_checkpoint_path(spec, local_files_only=False)
+    finally:
+        DOWNLOAD.clear()
+
 
 MAIA3_INSTALL = ("pip install https://github.com/CSSLab/maia3/archive/"
                  "1e13597c42d4858b7cfd7cfdae01e297263364b2.zip")
@@ -145,8 +177,7 @@ class Maia3Adapter(ModelAdapter):
                       f"models).\n  from:  https://huggingface.co/UofTCSSLab\n"
                       f"  cache: {os.environ.get('HF_HOME') or '~/.cache/huggingface'}",
                       flush=True)
-                self.cfg.checkpoint_path = m.registry.resolve_checkpoint_path(
-                    self.spec, local_files_only=False)
+                self.cfg.checkpoint_path = download_maia3(m, self.spec)
 
         self.device = self.cfg.device
         self.model = m.uci.load_model(self.cfg)   # builds MAIA3Model(cfg), loads weights, .eval()

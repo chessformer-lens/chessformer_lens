@@ -1178,7 +1178,7 @@ class ChessformerEngine:
                 self.move_logit_lens(board, self_elo, move, oppo_elo)["steps"]]
 
     @torch.no_grad()
-    def ablate_grid(self, board, self_elo, uci, oppo_elo=None):
+    def ablate_grid(self, board, self_elo, uci, oppo_elo=None, progress=None):
         """The carrier heatmap of one move: ablate every attention head
         (exactly, via head_writes) and record what that did to the move's
         logit. Sign convention throughout the app: delta = ablated − clean,
@@ -1189,10 +1189,10 @@ class ChessformerEngine:
         list}. Costs ~num_blocks·(num_heads+1) forward passes — seconds, not
         milliseconds. For many positions, `ablate_grid_batch` runs that same
         count per batch rather than per position."""
-        return self.ablate_grid_batch([(board, uci)], self_elo, oppo_elo)[0]
+        return self.ablate_grid_batch([(board, uci)], self_elo, oppo_elo, progress=progress)[0]
 
     @torch.no_grad()
-    def ablate_grid_batch(self, items, self_elo=None, oppo_elo=None, batch_size=32):
+    def ablate_grid_batch(self, items, self_elo=None, oppo_elo=None, batch_size=32, progress=None):
         """`ablate_grid` over many positions: `items` is [(board, move)] and the
         result is one ablate_grid dict per item, in order.
 
@@ -1203,10 +1203,14 @@ class ChessformerEngine:
         each, and a batched forward is several times cheaper per position than a
         batch of one. `batch_size` trades that against memory — the per-layer
         head writes are (batch_size, H, tokens, dim); on a move-conditioned model
-        (searchless) a position is one row per legal move, so keep `batch_size` small."""
+        (searchless) a position is one row per legal move, so keep `batch_size` small.
+        `progress(done, total)` is called after each ablated head, counted in
+        heads over every batch."""
         cond = Conditioning.coerce(self_elo, oppo_elo)
         nb, nh = self.arch.n_layers, self.arch.n_heads
         out = []
+        n_batches = len(range(0, len(items), batch_size))
+        done, total = 0, n_batches * nb * nh
         # This method runs nb·(nh+1)+1 forward passes per chunk and reads only two
         # of the captured tensors, both of which it sends straight back to the
         # device. Leaving the capture on-device skips that round trip; on a
@@ -1242,6 +1246,9 @@ class ChessformerEngine:
                         finally:
                             handle.remove()
                         deltas[:, L, h] = abl - base      # ablated − clean
+                        done += 1
+                        if progress is not None:
+                            progress(done, total)
                 deltas = deltas.cpu()
 
                 out += [{"uci": info["uci"], "san": info["san"],

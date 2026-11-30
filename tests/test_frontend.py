@@ -85,6 +85,22 @@ def test_bridge_payloads_are_model_neutral(toy):
     assert "error" in api.gab_templates()
 
 
+def test_head_sweep_counts_its_heads(toy):
+    calls = []
+
+    def count(done, total):
+        calls.append((done, total))
+
+    heads = toy.arch.n_layers * toy.arch.n_heads
+    toy.ablate_grid(chess.Board(), 1500, "e2e4", progress=count)
+    assert calls == [(done, heads) for done in range(1, heads + 1)]
+    api = battery._bridge(toy)
+    assert api.ablate_status() == {"done": 0, "total": 0}       # no sweep yet
+    assert "deltas" in api.ablate_grid(1500, "e2e4")
+    assert api.ablate_status() == {"done": heads, "total": heads}
+    assert api.info()["download"] == {}                         # no weights download running
+
+
 def test_ui_page_is_model_neutral():
     # "maia_" / "MaiaApi" cannot occur in the base64 piece art ("_" is not base64)
     for name in ("maia_", "MaiaApi", "Maia rating", "Maia ("):
