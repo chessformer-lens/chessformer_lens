@@ -6,6 +6,7 @@ import pytest
 import torch
 
 import battery
+from test_conformance import _maia_cached
 
 pytestmark = pytest.mark.golden
 
@@ -15,6 +16,8 @@ ENGINES = [n for n in ("maia3-5m", "bt4") if (battery.GOLDEN_DIR / f"{n}.json.gz
 @pytest.fixture(scope="module", params=ENGINES)
 def golden_run(request, tmp_path_factory):
     name = request.param
+    if name == "maia3-5m" and not _maia_cached():
+        pytest.skip("Maia-3 5M weights not cached")
     if name == "bt4" and battery.bt4_weights() is None:
         pytest.skip("BT4 weights not found (set CHESSFORMER_WEIGHTS)")
     meta, tree, arrays = battery.load(name)
