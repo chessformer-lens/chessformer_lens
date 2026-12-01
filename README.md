@@ -45,7 +45,7 @@ pip install -e .
 ![A knight-fork position's move report](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/Screenshot10.png)
 
 ---
-## Play for fun against bishop-blind Leela
+## Leela Chess Zero. Play for fun against bishop-blind Leela models.
 
 ![Bishop-blind Leela grabs a knight the d3 bishop defends and loses its queen](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/bishop_blind.gif)
 *Leela is 91% sure about Qxb5. It never sees the bishop on d3.*
@@ -77,18 +77,6 @@ This repo's core is **one engine** with **three frontends**:
 
 Every important module is thoroughly documented (by a human!). The engine's methods are listed in [`engine_guide.md`](https://github.com/chessformer-lens/chessformer_lens/blob/main/engine_guide.md).
 
----
-## Leela Chess Zero
-
-A much stronger engine with many more layers and parameters, and the same square-token design as Maia-3.
-
-**Weights:** `bt4` (the base BT4 net) or `bt4-332` (its policytune-332 fine-tune) download from [lczero.org](https://lczero.org) on first use into `~/.cache/chessformer_lens`. A path to any lc0 `.pb.gz` works too.
-
-**Load.** One alias table covers every family; none is a default.
-```python
-from chessformer_lens import LeelaEngine, load_engine
-eng = LeelaEngine("bt4")
-```
 ---
 ## The app
 
