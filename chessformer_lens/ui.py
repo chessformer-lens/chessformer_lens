@@ -92,15 +92,17 @@ INDEX_HTML = r"""<!DOCTYPE html>
   .hbtns a{color:var(--muted);font-size:12px;text-decoration:none;padding:5px 8px}
   .hbtns a:hover{color:var(--text)}
   /* the steer set: the heads and neurons picked for steering, above the board */
-  #steerbar{display:none;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;padding:6px 10px;
+  #steerbar{display:none;align-items:center;gap:6px;flex:0 1 auto;min-width:0;overflow:hidden;padding:3px 4px 3px 10px;
     border:1px solid rgba(255,93,108,.45);border-radius:8px;background:rgba(255,93,108,.06);font-size:11px}
   #steerbar.on{display:flex}
   #steerbar .lbl{font-family:var(--mono);color:#ff5d6c;font-weight:700}
   #steerbar .chip{font-family:var(--mono);padding:2px 7px}
   #steerbar .chip b{margin-left:5px;color:var(--muted);font-weight:400}
   #steerbar .chip:hover b{color:#ff5d6c}
-  #steerbar input[type=range]{width:110px}
-  #steerbar .note{font-family:var(--mono);color:var(--muted);flex-basis:100%}
+  #steerbar input[type=range]{width:90px}
+  #steerbar button{padding:3px 9px}
+  #steerbar .note{font-family:var(--mono);color:var(--muted)}
+  @media (max-width:1400px){ #steerbar .note{display:none} }      /* the policy chart shows the top move too */
   .agc.cell.picked{outline:2px solid #ff5d6c;outline-offset:-2px}
   .nrow.picked{background:rgba(255,93,108,.12)}
   #steerpick.on{background:#ff5d6c;color:#0a1220;border-color:#ff5d6c;font-weight:700}
@@ -448,6 +450,14 @@ INDEX_HTML = r"""<!DOCTYPE html>
 <header class="topbar">
   <h1>ChessformerLens</h1>
   <div id="modelinfo">loading model…</div>
+  <div id="steerbar">
+    <span class="lbl">Steering</span><span id="steerchips" style="display:contents"></span>
+    <input type="range" id="steerscale" min="-2" max="3" step="0.25" value="0" title="strength of every picked write: 0 removes them, 1 is the clean model, 2 doubles them, −1 flips them">
+    <span class="ablx" id="steerx">×0</span>
+    <button id="steerclear" title="forget the set">Clear</button>
+    <span class="help" data-tip="Every picked head or neuron has its write scaled by the slider, recomputed live in one pass (exact across layers): 0 removes them, 1 is the clean model, 2 doubles them, −1 flips them. Red bars on the policy chart are the steered policy, and the engine plays with it.">?</span>
+    <span class="note" id="steernote"></span>
+  </div>
   <nav class="hbtns">
     <a href="https://arxiv.org/abs/2609.23917" target="_blank" rel="noopener">Paper</a>
     <a href="https://github.com/chessformer-lens/chessformer_lens" target="_blank" rel="noopener">GitHub</a>
@@ -458,13 +468,6 @@ INDEX_HTML = r"""<!DOCTYPE html>
 </header>
 <div class="wrap">
   <div class="left">
-    <div id="steerbar">
-      <span class="lbl">Steering</span><span id="steerchips" style="display:contents"></span>
-      <input type="range" id="steerscale" min="-2" max="3" step="0.25" value="0" title="strength of every picked write: 0 removes them, 1 is the clean model, 2 doubles them, −1 flips them">
-      <span class="ablx" id="steerx">×0</span>
-      <button id="steerclear" title="forget the set">Clear</button>
-      <span class="note" id="steernote"></span>
-    </div>
     <div id="boardwrap">
       <div id="board"></div>
       <svg id="arrowsvg" viewBox="0 0 640 640" width="640" height="640"></svg>
@@ -750,6 +753,7 @@ async function boot(){
     MODEL_INFO = info;
     setModelInfo();
     ensureAttUi(info);
+    if(info.steer){ steerSet=info.steer; steerScale=0; renderSteerBar(); }
     if(info.simple) setSimple(true);
     console.log('[lens] bridge ready', info);
     $('loading').style.display='none';
@@ -1764,7 +1768,17 @@ function steerToggle(kind, layer, index){
 function renderSteerBar(){
   const bar=$('steerbar'); bar.classList.toggle('on', steerSet.length>0);
   const chips=$('steerchips'); chips.innerHTML='';
-  for(const c of steerSet){
+  if(steerSet.length>3){
+    const ch=document.createElement('span'); ch.className='chip';
+    const heads=steerSet.filter(c=>c.kind==='head').length, neurons=steerSet.length-heads;
+    const parts=[];
+    if(heads) parts.push(heads+(heads>1?' heads':' head'));
+    if(neurons) parts.push(neurons+(neurons>1?' neurons':' neuron'));
+    ch.textContent=parts.join(' and ');
+    ch.dataset.tip=steerSet.map(steerName).join(', ');
+    chips.appendChild(ch);
+  }
+  else for(const c of steerSet){
     const ch=document.createElement('span'); ch.className='chip';
     ch.innerHTML=`${steerName(c)}<b>✕</b>`; ch.title='remove from the set';
     ch.onclick=()=>steerToggle(c.kind, c.layer, c.index);
@@ -1788,8 +1802,7 @@ async function updateSteer(){
       const p={}; for(const r of d.rows) p[r.uci]=r.p_abl;
       ablData={label:`${d.n} steered`, word:xs(d.scale), p:p, wdl_abl:d.wdl_abl, value_abl:d.value_abl}; ablKey=key;
       const top=d.rows.slice().sort((a,b)=>b.p_abl-a.p_abl)[0];
-      $('steernote').textContent=`every picked write ${xs(d.scale)}, recomputed live in one pass (exact across layers) · `+
-        `red bars = the steered policy · the engine plays with it · steered top move ${top?top.san:'—'}`;
+      $('steernote').textContent = top ? `top move ${top.san}` : '';
     }
     repaintPolicy();
   }catch(e){ console.error(e); ablData=null; ablKey=null; $('steernote').textContent='⚠ steering failed — see console'; repaintPolicy(); }
@@ -1808,7 +1821,7 @@ async function updateAblation(){
   const btn=$('ablbtn'); if(!btn) return;
   btn.classList.toggle('on', ablOn); $('ablrow').classList.toggle('on', ablOn);
   btn.textContent = ablOn ? (ablScale===0 ? '✓ Ablating this head' : '✓ Steering this head') : 'Ablate / steer this head';
-  if(!ablOn){ ablData=null; ablKey=null; ablNote(''); repaintPolicy(); return; }
+  if(!ablOn){ if(!steerSet.length){ ablData=null; ablKey=null; } ablNote(''); repaintPolicy(); return; }
   if(!API || !cur || cur.game_over) return;
   const key=ablKeyNow();
   if(ablData && ablKey===key) return;            // cached for this board/elo/head
@@ -1880,7 +1893,7 @@ async function updateNeuronAblation(){
   const btn=$('nablbtn'); if(!btn) return;
   btn.classList.toggle('on', nablOn); $('nablrow').classList.toggle('on', nablOn);
   btn.textContent = nablOn ? (nablScale===0 ? '✓ Ablating this neuron' : '✓ Steering this neuron') : 'Ablate / steer this neuron';
-  if(!nablOn){ if(!ablOn){ ablData=null; ablKey=null; } nablNote(''); repaintPolicy(); return; }
+  if(!nablOn){ if(!ablOn && !steerSet.length){ ablData=null; ablKey=null; } nablNote(''); repaintPolicy(); return; }
   if(!API || !cur || cur.game_over) return;
   const key=neuronKeyNow();
   if(ablData && ablKey===key) return;

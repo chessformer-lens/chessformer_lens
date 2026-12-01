@@ -8,7 +8,7 @@ import argparse
 import os
 import sys
 
-from .bridge import LensApi
+from .bridge import DEMOS, LensApi
 from .ui import INDEX_HTML
 
 
@@ -47,6 +47,9 @@ def resolve_alias(args=None):
     from .engine import format_engine_list, resolve_engine
     if args.list:
         print(format_engine_list())
+        print("\nDemos:")
+        for alias, demo in DEMOS.items():
+            print(f"  {alias:22} {demo['note']}")
         sys.exit(0)
 
     alias = (args.model_opt or args.model or os.environ.get("CHESSFORMER_MODEL")
@@ -55,7 +58,8 @@ def resolve_alias(args=None):
         return None
     # Validate now (no weights load) so a bad name is caught before the window opens.
     try:
-        resolve_engine(alias)
+        if alias not in DEMOS:
+            resolve_engine(alias)
     except (ValueError, ImportError) as exc:
         sys.exit(str(exc))
     return alias

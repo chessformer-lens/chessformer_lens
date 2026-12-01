@@ -64,6 +64,25 @@ def test_picked_model_loads_once(no_env_model):
     assert "restart" in api.load_model("toy-causal")["error"]
 
 
+def test_demos_are_in_the_picker(no_env_model):
+    from chessformer_lens.bridge import DEMOS
+    models = {m["alias"]: m for m in LensApi().models()["models"]}
+    for alias, demo in DEMOS.items():
+        assert len(demo["heads"]) == 24 and all(0 <= L < 15 and 0 <= h < 32 for L, h in demo["heads"])
+        assert models[alias]["family"] == "Leela Chess Zero" and models[alias]["display_name"] == demo["name"]
+
+
+def test_a_demo_opens_with_its_heads_steered(no_env_model):
+    if battery.bt4_weights() is None:
+        pytest.skip("BT4 weights not found")
+    from chessformer_lens.engine import LeelaEngine
+    api = LensApi(engine=LeelaEngine("bt4", checkpoint_path=battery.bt4_weights()), demo="bt4-bishop-blind")
+    api.human_both = True
+    info = api.info()
+    assert info["alias"] == "Leela BT4, bishop-blind" and len(info["steer"]) == 24
+    assert api.steer(0, info["steer"], 0.0)["n"] == 24
+
+
 def test_bridge_payloads_are_model_neutral(toy):
     api = battery._bridge(toy)
     p = api.policy(1500, save=False)

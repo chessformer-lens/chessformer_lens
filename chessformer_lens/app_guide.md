@@ -69,7 +69,9 @@ Under the logit-lens curve, a strip shows the model's own top move at every read
 The drawer's second tab. Pick a pool — the 1,000 ordinary positions bundled with the package (real Lichess games), this game, or a file of FENs (one per line) — and press `Scan`: every MLP neuron's peak activation on every position is recorded on a background thread, a batch at a time, so the rest of the app keeps answering (a scan that would take over a minute pauses and asks first). The grid on the left is each layer's ten strongest neurons by mean peak (brighter = higher; circles for neurons, squares for heads elsewhere). Click one, or press `Where else does it fire? ▸` in the Neurons panel, and the middle board shows where it fires on average (the model's frame, side to move at the bottom) with its mean, spread, max and rank in the layer; on the right are the eight positions where it fires most. Click a position to see it in every panel; a strip under the board steps through the eight, and `↩ back to the game` restores the game exactly as it was.
 
 **Steer a circuit**
-Shift+click heads in the causal-heads grid and rows in the causal-neurons list (or turn on `Pick for steering` in the drawer and click them) to build a steer set; it appears above the board as chips with one strength slider (×0 removes every picked write, ×2 doubles it, ×−1 flips it). 
+Shift+click heads in the causal-heads grid and rows in the causal-neurons list (or turn on `Pick for steering` in the drawer and click them) to build a steer set; it appears in the header bar with one strength slider (×0 removes every picked write, ×2 doubles it, ×−1 flips it). 
+
+Two demos open Leela BT4 with a steer set already in place. `Leela BT4, bishop-blind` removes the 24 heads that attend most along diagonals, and it starts walking pieces into bishops (and into the queen's diagonals) while still seeing knights and pawns. `Leela BT4, knight-blind` removes the 24 knight-jump heads, with the opposite effect. Pick them in the model picker or launch `chessformer_lens bt4-bishop-blind`; `Clear` gives you the full model back.
 
 **Search (Leela)**
 

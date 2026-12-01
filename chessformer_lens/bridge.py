@@ -49,6 +49,22 @@ SCAN_PAUSE_SECONDS = 60
 PIECE_CYCLE = ["P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k"]
 
 
+# Demos: Leela BT4 opened with some of its heads already in the steer set at ×0 (the steer
+# bar shows them, Clear brings them back). The 24 heads that attend most along diagonals, or
+# along knight jumps, measured once over 24 of the bundled ordinary positions.
+DEMOS = {}
+DEMOS["bt4-bishop-blind"] = {
+    "base": "bt4", "name": "Leela BT4, bishop-blind",
+    "note": "BT4 without its 24 diagonal heads: it walks pieces into bishops",
+    "heads": [[3, 20], [2, 14], [2, 27], [3, 1], [7, 13], [14, 5], [8, 27], [1, 16], [9, 27], [0, 16], [3, 16], [3, 21],
+              [1, 18], [0, 7], [7, 28], [4, 23], [8, 18], [2, 8], [4, 2], [14, 22], [5, 6], [10, 28], [1, 0], [4, 15]]}
+DEMOS["bt4-knight-blind"] = {
+    "base": "bt4", "name": "Leela BT4, knight-blind",
+    "note": "BT4 without its 24 knight-jump heads: it walks pieces into knights",
+    "heads": [[7, 4], [0, 4], [7, 26], [3, 8], [1, 30], [1, 3], [3, 30], [3, 26], [5, 10], [2, 16], [9, 1], [6, 9],
+              [2, 28], [5, 14], [7, 21], [0, 31], [8, 30], [0, 15], [14, 7], [4, 22], [4, 6], [0, 3], [10, 22], [5, 28]]}
+
+
 def side_name(turn):
     return "white" if turn == chess.WHITE else "black"
 
@@ -64,12 +80,14 @@ class LensApi:
     `compare_residual` are not wired to any control — they're kept as a stable
     surface for poking at the model from the webview console."""
 
-    def __init__(self, alias=None, engine=None, simple=False, lock=None):
+    def __init__(self, alias=None, engine=None, simple=False, lock=None, demo=None):
         """`engine`: an engine already loaded (a notebook's), used as is.
         `simple`: open in simple play (the page hides the interpretability
         panels and never asks for them; the engine only plays and evaluates).
-        `lock`: the engine's lock, when several LensApi share one engine (web.py)."""
+        `lock`: the engine's lock, when several LensApi share one engine (web.py).
+        `demo`: a DEMOS name, for an `engine` already loaded for it."""
         self.engine = engine
+        self.demo = demo
         self.simple = bool(simple)
         self.ready = engine is not None
         self.error = None
@@ -81,6 +99,8 @@ class LensApi:
             self.alias = (alias or os.environ.get("CHESSFORMER_MODEL")
                           or os.environ.get("MAIA3_ALIAS") or None)
             self.target_name = self._display_name(self.alias) if self.alias else None
+            if self.alias in DEMOS:
+                self.demo = self.alias
         self.board = chess.Board()
         self.human = chess.WHITE
         self.human_both = False
@@ -100,6 +120,8 @@ class LensApi:
     def _display_name(alias):
         """Friendly name for `alias` without loading weights (for the loading
         screen). Falls back to the raw alias if it can't be resolved."""
+        if alias in DEMOS:
+            return DEMOS[alias]["name"]
         try:
             return resolve_engine(alias)[1]
         except Exception:
@@ -115,7 +137,10 @@ class LensApi:
         import traceback
         try:
             _log(f"loading {self.target_name} ({self.alias})…")
-            self.engine = load_engine(self.alias, activation_dir=str(ACT_DIR))
+            alias = self.alias
+            if self.demo:
+                alias = DEMOS[self.demo]["base"]
+            self.engine = load_engine(alias, activation_dir=str(ACT_DIR))
             self.ready = True
             _log(f"model ready on {self.engine.device}: {self.engine.cfg.checkpoint_path}")
         except Exception as exc:  # surface load errors to the UI instead of dying silently
@@ -130,9 +155,16 @@ class LensApi:
         """Every registered model, for the page's picker:
         {models: [{family, alias, display_name, aliases, available, note}]}."""
         try:
-            return {"models": available_models()}
+            models = available_models()
         except Exception as exc:
             return {"models": [], "error": f"{type(exc).__name__}: {exc}"}
+        for alias, demo in reversed(list(DEMOS.items())):        # each goes in right after its base model
+            base = [i for i, m in enumerate(models) if m["alias"] == demo["base"]]
+            if not base:
+                continue
+            entry = {**models[base[0]], "alias": alias, "display_name": demo["name"], "aliases": [], "note": demo["note"]}
+            models.insert(base[0] + 1, entry)
+        return {"models": models}
 
     def load_model(self, alias):
         """Start loading `alias` (any registered alias, an lc0 weights path, …).
@@ -142,8 +174,12 @@ class LensApi:
             return {**self.info(), "error": "a model is already loaded or loading — "
                                             "restart the app to switch models"}
         alias = str(alias or "").strip()
+        self.demo = None
         try:
-            self.target_name = resolve_engine(alias)[1]
+            if alias in DEMOS:
+                self.demo, self.target_name = alias, DEMOS[alias]["name"]
+            else:
+                self.target_name = resolve_engine(alias)[1]
         except Exception as exc:
             return {**self.info(), "error": f"{type(exc).__name__}: {exc}"}
         self.alias, self.error = alias, None
@@ -164,6 +200,8 @@ class LensApi:
             # can name the model; `alias` is the confirmed name once ready.
             "target": self.target_name,
             "alias": eng.spec.display_name if eng else None,
+            # a demo opens with these heads in the page's steer set at ×0
+            "steer": None,
             "device": eng.device if eng else None,
             "checkpoint": eng.cfg.checkpoint_path if eng else None,
             "num_blocks": eng.cfg.num_blocks if eng else None,
@@ -181,6 +219,10 @@ class LensApi:
             # start in simple play: just the game, no interpretability panels
             "simple": self.simple,
         }
+        if eng and self.demo:
+            demo = DEMOS[self.demo]
+            out["alias"] = demo["name"]
+            out["steer"] = [{"kind": "head", "layer": L, "index": h} for L, h in demo["heads"]]
         if eng:
             layout = eng.layout(chess.Board())
             out.update({

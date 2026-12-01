@@ -147,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self.api.ready:
                 return self.api
             del self.waiting[token]
-            api = LensApi(engine=self.api.engine, simple=self.api.simple, lock=self.api._lock)
+            api = LensApi(engine=self.api.engine, simple=self.api.simple, lock=self.api._lock, demo=self.api.demo)
             self.sessions[token] = api
             if len(self.sessions) > MAX_SESSIONS:
                 self.sessions.pop(next(iter(self.sessions))).scan_stop()
