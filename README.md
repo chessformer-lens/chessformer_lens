@@ -45,18 +45,17 @@ pip install -e .
 ![A knight-fork position's move report](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/Screenshot10.png)
 
 ---
-## Play bishop-blind Leela
+## Play for fun against bishop-blind Leela
 
 ![Bishop-blind Leela grabs a knight the d3 bishop defends and loses its queen](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/bishop_blind.gif)
 *Leela is 91% sure about Qxb5. It never sees the bishop on d3.*
 
-Leela is a superhuman chess engine. We found the 24 attention heads it uses to look along diagonals and switched them off. It still sees knights and pawns just fine. Bishops, not so much: set a diagonal trap and watch it walk straight in. Prefer knight forks? Its knight-blind twin can't see those.
+Leela is one of the strongest chess engine of all time. We found the 24 attention heads it uses to look along diagonals and switched them off. It still sees knights and pawns just fine, but can walk right into diagonal traps. There is a knight blind twin model to have fun with too.
 
 ```bash
 chessformer_lens bt4-bishop-blind   # Leela can't see diagonals
-chessformer_lens bt4-knight-blind   # Leela can't see knight jumps
 ```
-Both are also in the app's model picker. The switched-off heads sit in the steer bar at the top, and `Clear` hands you the real Leela back, if you dare.
+Both are also in the app's model picker. The steered attention heads sit in the steer bar at the top, and `Clear` hands you the real Leela back, if you dare.
 
 ---
 ## Motivation
