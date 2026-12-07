@@ -127,7 +127,8 @@ def sample_from_logits(logits: torch.Tensor, temperature: float = 1.0, top_p: fl
     probs = torch.softmax(logits / temperature, dim=-1)
     if top_p < 1.0:
         ranked, order = torch.sort(probs, descending=True)
-        keep = torch.cumsum(ranked, dim=-1) <= top_p
+        # an entry stays while the mass ranked above it is under top_p, so the one that crosses stays
+        keep = torch.cumsum(ranked, dim=-1) - ranked < top_p
         keep[0] = True
         nucleus = ranked[keep]
         pick = torch.multinomial(nucleus / nucleus.sum(), num_samples=1).item()

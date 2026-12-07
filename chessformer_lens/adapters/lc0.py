@@ -44,6 +44,7 @@ from .smolgen import GabAccess, PostLNBlock, SmolgenAttention, decompose
 # lc0's own .pb.gz, or the ONNX file `lc0 leela2onnx` produces.
 
 _BT4_LN_EPS = 1e-3
+_T82_LN_EPS = 1e-6      # lc0's eps for the two norms after each sublayer on a position-table net
 # lc0's ActivationFunction numbers for the smolgen layers: swish on BT4 and T82, none on BT3
 _SMOLGEN_SWISH = 7
 _SMOLGEN_NONE = 3
@@ -129,16 +130,17 @@ class _BT4Encoder(nn.Module):
         return x
 
 
-def _bt4_block(d, heads, ff, gen, per_square, intermediate, gab_weight, smolgen_act):
+def _bt4_block(d, heads, ff, gen, per_square, intermediate, gab_weight, smolgen_act, ln_eps):
     """One BT4 encoder layer: Post-LN, mish FFN, smolgen (swish, or no activation
-    on BT3) with no bias on its compress layer, LayerNorm eps 1e-3."""
+    on BT3) with no bias on its compress layer. LayerNorm eps is 1e-3 inside smolgen;
+    `ln_eps` is for the two norms after the sublayers (1e-3 on BT4, 1e-6 on T82)."""
     if smolgen_act == "swish":
         act = nn.SiLU()
     else:
         act = nn.Identity()          # SmolgenAttention reads act=None as GELU
     attn = SmolgenAttention(d, heads, gen, per_square, intermediate, gab_weight,
                             act=act, ln_eps=_BT4_LN_EPS, compress_bias=False)
-    return PostLNBlock(attn, d, ff, F.mish, ln_eps=_BT4_LN_EPS)
+    return PostLNBlock(attn, d, ff, F.mish, ln_eps=ln_eps)
 
 
 class BT4Model(nn.Module):
@@ -169,14 +171,16 @@ class BT4Model(nn.Module):
             embedding=embedding)
         if embedding == "dense":
             self.embedding = _BT4Embedding(dim, ff, pre)
+            ln_eps = _BT4_LN_EPS
         elif embedding == "pe_map":
             self.embedding = _T82Embedding(dim)
+            ln_eps = _T82_LN_EPS
         else:
             raise ValueError(f"embedding must be 'dense' or 'pe_map', not {embedding!r}")
         self.gab_shared_weight = nn.Parameter(torch.empty(64 * 64, gen))
         self.transformer = _BT4Encoder(
             [_bt4_block(dim, num_heads, ff, gen, per_square, intermediate, self.gab_shared_weight,
-                        smolgen_act)
+                        smolgen_act, ln_eps)
              for _ in range(num_blocks)])
         # attention policy head
         self.policy_dense = nn.Linear(dim, policy_dim)
@@ -289,6 +293,9 @@ def _pb_layer(msg, field) -> torch.Tensor:
     f = _pb_msg(msg, field)
     if 3 not in f:
         return torch.zeros(0)
+    # a layer can name its own encoding (field 4); only LINEAR16 is read below
+    if _pb_int(f, 4, 1) != 1:
+        raise ValueError(f"lc0 layer {field} is stored in encoding {_pb_int(f, 4)}, not LINEAR16")
     lo = np.float32(struct.unpack("<f", f[1][0])[0]) if 1 in f else np.float32(0)
     hi = np.float32(struct.unpack("<f", f[2][0])[0]) if 2 in f else np.float32(0)
     x = np.frombuffer(f[3][0], dtype="<u2").astype(np.float32) / np.float32(0xFFFF)

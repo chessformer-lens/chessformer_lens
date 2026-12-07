@@ -349,6 +349,14 @@ class ChessformerEngine:
         """Full (n_moves,) move logits from one position's residual x (tokens, dim)."""
         return self.adapter.unembed(x)
 
+    def _unembed(self, x, board):
+        """adapter.unembed(x). A move-conditioned adapter (searchless) is also told which
+        position `x` was captured on, since its readout needs that position's Q vector."""
+        if self.caps.policy == "win_prob":
+            return self.adapter.unembed(x, board)
+        else:
+            return self.adapter.unembed(x)
+
     def _move_squares(self, idx):
         """Canonical (from, to) squares for a policy-move index."""
         return self.vocab.squares(idx)
@@ -504,8 +512,10 @@ class ChessformerEngine:
                 self._forward(board, self_elo, oppo_elo)
         handles = []
         try:
-            for name, fn in fwd_hooks:
-                handles.append(self.hook_points[name].register_forward_hook(self._patch_hook(fn)))
+            # prepended, so a patch runs before the capture hook and the snapshot holds what the
+            # forward used. Reversed, so patches on one module still run in the order given.
+            for name, fn in reversed(list(fwd_hooks)):
+                handles.append(self.hook_points[name].register_forward_hook(self._patch_hook(fn), prepend=True))
             if return_type == "logits":
                 with torch.no_grad():
                     return self._forward(board, self_elo, oppo_elo)
@@ -533,7 +543,7 @@ class ChessformerEngine:
         x = activation.to(self.device)
         if x.dim() == 3:
             x = x[0]
-        logits = self.adapter.unembed(x)                    # (n_moves,)
+        logits = self._unembed(x, board)                    # (n_moves,)
         if board is None:
             return logits
         if legal_only:
@@ -893,7 +903,7 @@ class ChessformerEngine:
 
     def _lens_move(self, activation, board, legal_mask):
         """Top legal move of one residual snapshot through the policy head."""
-        logits = self.adapter.unembed(activation.to(self.device))
+        logits = self._unembed(activation.to(self.device), board)
         if bool(legal_mask.any()):
             logits = logits.masked_fill(~legal_mask, float("-inf"))
         idx = int(torch.argmax(logits))
@@ -1140,7 +1150,7 @@ class ChessformerEngine:
         n_legal = int(legal.sum())
         steps = []
         for name, lab, kind in self._lens_steps():
-            logits = self.adapter.unembed(self._snap(name)[0].to(self.device))
+            logits = self._unembed(self._snap(name)[0].to(self.device), board)
             lg = float(logits[idx])
             masked = logits.masked_fill(~legal, float("-inf"))
             if not n_legal:
@@ -1205,7 +1215,7 @@ class ChessformerEngine:
         head writes are (batch_size, H, tokens, dim); on a move-conditioned model
         (searchless) a position is one row per legal move, so keep `batch_size` small.
         `progress(done, total)` is called after each ablated head, counted in
-        heads over every batch."""
+        heads over every batch. The activation snapshot is left as it was."""
         cond = Conditioning.coerce(self_elo, oppo_elo)
         nb, nh = self.arch.n_layers, self.arch.n_heads
         out = []
@@ -1217,6 +1227,7 @@ class ChessformerEngine:
         # discrete GPU it is the difference between a sweep that is transfer-bound
         # and one that is compute-bound.
         self._capture_on_device = True
+        saved = (self._activations, self._aux, self._last_aux)
         try:
             for start in range(0, len(items), batch_size):
                 chunk = items[start:start + batch_size]
@@ -1240,7 +1251,7 @@ class ChessformerEngine:
                     for h in range(nh):
                         w = writes[:, h]
                         handle = self.hook_points[f"attn_{L:02d}"].register_forward_hook(
-                            self._patch_hook(lambda a, w=w: a - w.to(a.device, a.dtype)))
+                            self._patch_hook(lambda a, w=w: a - w.to(a.device, a.dtype)), prepend=True)
                         try:
                             abl = self._forward_batch(boards, cond)[rows, idx]
                         finally:
@@ -1256,6 +1267,8 @@ class ChessformerEngine:
                         for r, info in enumerate(infos)]
         finally:
             self._capture_on_device = False
+            # the grid's own captures are on the device and ablated: put the caller's snapshot back
+            self._activations, self._aux, self._last_aux = saved
         return out
 
 
@@ -1725,7 +1738,7 @@ class ChessformerEngine:
             write = got[L][:, :, u, None] * w2[None, None, :]          # (B, 64, dim)
             clean = self.evaluate_batch(chunk, *elos)
             handle = self.hook_points[f"mlp_{L:02d}"].register_forward_hook(
-                self._patch_hook(lambda a: a - write.to(a.dtype)))
+                self._patch_hook(lambda a: a - write.to(a.dtype)), prepend=True)
             try:
                 ablated = self.evaluate_batch(chunk, *elos)
             finally:

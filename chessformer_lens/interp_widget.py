@@ -100,8 +100,21 @@ def attention_payload(eng, board: chess.Board, elo: int = 1500, *, oppo_elo=None
     Plus every key from `_common`."""
     _require_board(eng, board)
     layers = [eng.attention_terms(board, elo, oppo_elo, layer=L) for L in range(eng.cfg.num_blocks)]
-    names = list(layers[0]["terms"])
-    stacked = {n: np.stack([t["terms"][n].numpy() for t in layers]) for n in names}
+    names = []
+    for t in layers:
+        for n in t["terms"]:
+            if n not in names:
+                names.append(n)
+    # a layer without one of the terms (GAB on only some layers) gets zeros there: its softmax is unchanged
+    stacked = {}
+    for n in names:
+        term_per_layer = []
+        for t in layers:
+            if n in t["terms"]:
+                term_per_layer.append(t["terms"][n].numpy())
+            else:
+                term_per_layer.append(np.zeros_like(t["terms"]["content"].numpy()))
+        stacked[n] = np.stack(term_per_layer)
     mask = layers[0]["mask"]
     return {**_common(eng, board, elo, oppo_elo),
             "qk": _f16(stacked["content"]),

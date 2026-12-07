@@ -661,6 +661,7 @@ let light=false;       // the light theme (see setLight)      // simple play: th
 // false for a model whose tokens are not the 64 squares: the board panels
 // (attention, neuron activation, carrier footprints) show a notice instead
 let IS_BOARD=true;
+const MP_NO_SCAN='the scan needs a model whose tokens are the 64 squares';
 let cmpOn=false, cmpElo=1100;
 const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -816,6 +817,10 @@ function setModelInfo(){
   const i=MODEL_INFO;
   IS_BOARD = i.is_board !== false;
   document.body.classList.toggle('tokmode', !IS_BOARD);
+  // the many-positions scan reads the 64 square tokens, so it is off on any other model
+  $('mpscan').disabled = !IS_BOARD; $('mpwhere').disabled = !IS_BOARD;
+  if(!IS_BOARD) $('mpstat').textContent = MP_NO_SCAN;
+  else if($('mpstat').textContent === MP_NO_SCAN) $('mpstat').textContent = '';
   const shape = `${i.num_blocks||8} layers × ${i.num_heads||8} heads × ${i.dim_vit||256}d`+
     (IS_BOARD ? '' : ` · ${i.n_tokens} tokens`) + ` · ${i.device||'cpu'}`;
   const name = document.createElement('b'); name.textContent = i.alias||i.target||'model';
@@ -974,8 +979,10 @@ async function probe(){
   if(cmpOn){
     await refreshCompare();
   } else {
+    const want=`${cur.fen}|${elo}`;
     const d = await API.policy(elo, true);
     if(d.error) return;
+    if(busy || !cur || want!==`${cur.fen}|${elo}`) return;   // a move or another rating came first
     cur = d; renderPolicy(d.policy, d.wdl, d.activation_file, null, d.mlh, d.value); renderBoard();
   }
   updateAttention(); updateMoveLens();
@@ -1004,24 +1011,33 @@ async function advance(){
   // show policy for whoever is to move; if it's the engine's turn, let it reply
   if(cur.game_over){ finishUI(); return; }
   busy=true;
-  if(!simple){      // the human side's policy only feeds the chart, hidden in simple play
-    const d = await API.policy(elo, true);
-    cur = d; renderBoard();
-    renderPolicy(d.policy, d.wdl, d.activation_file, null, d.mlh, d.value);
-  }
-  setStatus();
-  if(cur.engine_to_move){
-    setStatus(`${modelName()} (${cur.turn}) is thinking…`);
-    await sleep(1500);
-    const r = steerSet.length ? await API.engine_move(elo, temp, steerSet, steerScale) : await API.engine_move(elo, temp);
-    cur = r; renderBoard(); renderMoves();
-    renderPolicy(r.engine_policy, r.engine_wdl, r.activation_file,
-                 r.engine_move && r.engine_move.uci, r.engine_mlh, r.engine_value);
-    if(!r.game_over && !simple){
-      const h = await API.policy(elo, true);
-      cur = h; renderBoard();
-      renderPolicy(h.policy, h.wdl, h.activation_file, null, h.mlh, h.value);
+  try{
+    if(!simple){      // the human side's policy only feeds the chart, hidden in simple play
+      const d = await API.policy(elo, true);
+      if(!d || d.error) throw new Error((d && d.error) || 'no reply');
+      cur = d; renderBoard();
+      renderPolicy(d.policy, d.wdl, d.activation_file, null, d.mlh, d.value);
     }
+    setStatus();
+    if(cur.engine_to_move){
+      setStatus(`${modelName()} (${cur.turn}) is thinking…`);
+      await sleep(1500);
+      const r = steerSet.length ? await API.engine_move(elo, temp, steerSet, steerScale) : await API.engine_move(elo, temp);
+      if(!r || r.error) throw new Error((r && r.error) || 'no reply');
+      cur = r; renderBoard(); renderMoves();
+      renderPolicy(r.engine_policy, r.engine_wdl, r.activation_file,
+                   r.engine_move && r.engine_move.uci, r.engine_mlh, r.engine_value);
+      if(!r.game_over && !simple){
+        const h = await API.policy(elo, true);
+        if(!h || h.error) throw new Error((h && h.error) || 'no reply');
+        cur = h; renderBoard();
+        renderPolicy(h.policy, h.wdl, h.activation_file, null, h.mlh, h.value);
+      }
+    }
+  }catch(e){
+    // the last good position stays up and the controls work again
+    console.warn('[lens] advance failed', e);
+    busy=false; setStatus('⚠ '+e.message); return;
   }
   busy=false;
   setStatus();
@@ -1170,7 +1186,9 @@ function legalMovesFrom(from){ return cur.legal_moves.filter(m=>m.slice(0,2)===f
 
 async function doHuman(uci){
   busy=true; const prev=sel; sel=null;
-  const r = await API.human_move(uci);
+  let r;
+  try{ r = await API.human_move(uci); }
+  catch(e){ console.warn('[lens] move failed', e); r={error:'the move did not go through'}; }
   if(r.error){ busy=false; setStatus('⚠ '+r.error); sel=prev; renderBoard(); return; }
   cur=r; renderBoard(); renderMoves();
   busy=false;
@@ -1517,9 +1535,9 @@ function mpOnNeuron(){                       // the neuron card changed its neur
 async function mpFetchUnit(){
   if(!mpSel){ renderMpUnit(); return; }
   if(!mpReport){ mpData=null; renderMpUnit(); return; }
-  const want=mpSel;
+  const want=mpSel, scan=mpScanId;
   const d = await API.neuron_positions(want.layer, want.neuron, 8);
-  if(!mpSel || mpSel.layer!==want.layer || mpSel.neuron!==want.neuron) return;   // superseded
+  if(scan!==mpScanId || !mpSel || mpSel.layer!==want.layer || mpSel.neuron!==want.neuron) return;   // superseded
   mpData = (d && !d.error) ? d : null;
   renderMpUnit();
 }
@@ -1715,6 +1733,7 @@ function canonToReal(idx, turn){
   return FILES[file]+(rank0+1);
 }
 
+function attKeyNow(){ return cur ? `${cur.fen}|${elo}|${attLayer}|${attHead}` : null; }
 async function updateAttention(){
   if(!API || !cur || cur.game_over || simple) return;
   ensureAttUi(MODEL_INFO);
@@ -1722,8 +1741,10 @@ async function updateAttention(){
   updateNeuron();            // and the neuron panel (its activation + overlay) with the board
   updateSteer();             // and the steer set's overlay
   if(!IS_BOARD) return;      // nothing to draw on: the notice stands in (ablation above still runs)
+  const want=attKeyNow();
   try{
     const d = await API.attention(elo, attLayer, attHead);
+    if(want!==attKeyNow()) return;       // superseded
     if(d && !d.error){
       if(d.num_heads && $('headChips') && $('headChips').children.length !== d.num_heads){
         attHead = Math.min(attHead, d.num_heads - 1);
@@ -1829,6 +1850,7 @@ async function updateAblation(){
   ablBusy=true; ablNote(`${ablScale===0?'ablating':'steering'} L${attLayer}·h${attHead}…`);
   try{
     const d=await API.ablate(elo, attLayer, attHead, ablScale);
+    if(!ablOn) return;          // switched off, or over to the neuron, meanwhile: the overlay is not this one's
     if(!d || d.error){
       ablData=null; ablKey=null;
       ablNote('⚠ '+(d && d.error ? d.error : 'ablation failed'), true);
@@ -1840,6 +1862,7 @@ async function updateAblation(){
     repaintPolicy();
   }catch(e){
     console.warn('[lens] ablation failed', e);
+    if(!ablOn) return;
     ablData=null; ablKey=null; ablNote('⚠ ablation failed — see console', true); repaintPolicy();
   }finally{
     ablBusy=false;
@@ -1901,6 +1924,7 @@ async function updateNeuronAblation(){
   nablBusy=true; nablNote(`${nablScale===0?'ablating':'steering'} L${nLayer}·n${nIdx}…`);
   try{
     const d=await API.ablate_neuron(elo, nLayer, nIdx, nablScale);
+    if(!nablOn) return;         // switched off, or over to the head, meanwhile
     if(!d || d.error){ ablData=null; ablKey=null; nablNote('⚠ '+(d && d.error ? d.error : 'ablation failed'), true); }
     else {
       const p={}; for(const r of d.rows) p[r.uci]=r.p_abl;
@@ -1910,6 +1934,7 @@ async function updateNeuronAblation(){
     repaintPolicy();
   }catch(e){
     console.warn('[lens] neuron ablation failed', e);
+    if(!nablOn) return;
     ablData=null; ablKey=null; nablNote('⚠ ablation failed — see console', true); repaintPolicy();
   }finally{
     nablBusy=false;
@@ -1999,8 +2024,10 @@ $('cmpelo').addEventListener('input', e=>{
 });
 async function refreshCompare(){
   if(!API || !cur || cur.game_over) return;
+  const want=`${cur.fen}|${elo}|${cmpElo}`;
   const d = await API.compare_policy(elo, cmpElo);
   if(!d || d.error) return;
+  if(!cur || want!==`${cur.fen}|${elo}|${cmpElo}`) return;   // a move or another rating came first
   renderCompare(d);
 }
 function wdlRowHtml(tag, w){

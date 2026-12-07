@@ -429,8 +429,10 @@ class SearchlessAdapter(ModelAdapter):
         self.vocab = PolicyVocab(_all_actions(), frame="absolute")
         self.information = dict(_INFORMATION)
         self._best = {}            # fen -> the model's best move, uci (the default focal move)
-        self._last_q = None        # the last single-position forward's Q vector, for unembed
-        self._last_focal_idx = None
+        # fen -> (Q vector, focal action index, focal uci) of that position's last single-position
+        # forward: what unembed and layout need to describe a cache taken there
+        self._read_of_fen = {}
+        self._last_fen = None      # the last single-position forward, for an unembed given no board
         return self
 
     # --- inputs and outputs ---
@@ -494,9 +496,15 @@ class SearchlessAdapter(ModelAdapter):
             else:
                 value.append(logp[start])
         self._spans = [(start, [m.uci() for m in moves]) for start, moves in spans]   # for sequence_row
-        if len(boards) == 1:
-            self._last_q = policy[0].detach()
-            self._last_focal_idx = int(toks[0, -1]) if spans[0][1] else None
+        # a list of focal moves is a sweep (ablate_grid_batch), whose snapshot the engine puts back
+        if len(boards) == 1 and not isinstance(want, (list, tuple)):
+            fen = boards[0].fen()
+            self._last_fen = fen
+            self._read_of_fen.pop(fen, None)
+            if len(self._read_of_fen) >= 256:      # each holds a 1968-entry Q vector on the device
+                del self._read_of_fen[next(iter(self._read_of_fen))]
+            if spans[0][1]:
+                self._read_of_fen[fen] = (policy[0].detach(), int(toks[0, -1]), spans[0][1][0].uci())
         return HeadOutputs(policy=policy, value=torch.stack(value))
 
     def value(self, raw):
@@ -516,7 +524,12 @@ class SearchlessAdapter(ModelAdapter):
         toks += [Token("fen_char", c) for c in fen[3].replace("-", "..")]
         toks += [Token("fen_char", c) for c in fen[4].ljust(3, ".")]
         toks += [Token("fen_char", c) for c in fen[5].ljust(3, ".")]
-        focal = self._best.get(board.fen())
+        # the move whose sequence the last read here put in row 0, else the default focal move
+        read = self._read_of_fen.get(board.fen())
+        if read is not None:
+            focal = read[2]
+        else:
+            focal = self._best.get(board.fen())
         toks.append(Token("move", focal or "[move]", move=focal))
         return TokenLayout(tuple(toks), frame="absolute", readout=SEQ_LEN - 1, is_board=False)
 
@@ -555,16 +568,23 @@ class SearchlessAdapter(ModelAdapter):
         q0 = (p0 * v).sum()
         return q0 + (p0 * (v - q0) * (z - z0)).sum()
 
-    def unembed(self, x):
+    def unembed(self, x, board=None):
         """(79, d) residual of the focal move's sequence -> (1968,): the focal move's Q read
         at the last token through the final norm and the head, in place of its entry in the
-        last forward's Q vector (so at the final block this is exactly the policy)."""
+        Q vector of `board`'s last single-position forward (so at the final block this is
+        exactly the policy). With no `board`, the last single-position forward's."""
         probs = torch.softmax(self.model.head(self.model.ln_f(x[-1])), dim=-1)
         q_focal = (probs * self.model.bucket_values).sum()
-        if self._last_q is None or self._last_focal_idx is None:
+        if board is not None:
+            fen = board.fen()
+        else:
+            fen = self._last_fen
+        read = self._read_of_fen.get(fen)
+        if read is None:
             return q_focal.new_full((len(self.vocab),), float("-inf"))
-        out = self._last_q.to(x.device).clone()
-        out[self._last_focal_idx] = q_focal
+        q, focal_idx, _ = read
+        out = q.to(x.device).clone()
+        out[focal_idx] = q_focal
         return out
 
     def decompose_attention(self, layer, x, cond):
