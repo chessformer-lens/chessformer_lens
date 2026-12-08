@@ -17,7 +17,8 @@ Created by [David Litman](https://davidlitman.com).
 
 ---
 
-**Paper:** [Increasing Skill Level Recruits Deeper Attention Layers in a Frozen Chess Transformer](https://arxiv.org/abs/2609.23917) (Litman, 2026). Every figure and most of the analysis in this paper was made with this library. 
+**Paper:** [All Strong Chess AIs Are Alike: Evidence for the Platonic Representation Hypothesis
+](https://arXiv:2612.09309) (Litman & Sejnowski). Most figures and the analysis in our paper was made with this library. 
 
 ---
 
