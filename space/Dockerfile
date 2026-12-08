@@ -21,6 +21,7 @@ ARG REF=main
 RUN pip install --no-cache-dir --no-deps https://github.com/chessformer-lens/chessformer_lens/archive/${REF}.zip
 
 ENV HF_HUB_OFFLINE=1 \
-    CHESSFORMER_NO_DOWNLOAD=1
+    CHESSFORMER_NO_DOWNLOAD=1 \
+    CHESSFORMER_MAX_SCAN=1000
 EXPOSE 7860
 CMD ["chessformer_lens", "maia3-5m", "--web", "--host", "0.0.0.0", "--port", "7860", "--no-browser"]

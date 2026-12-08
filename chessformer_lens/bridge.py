@@ -784,13 +784,20 @@ class LensApi:
             lines = [l.strip() for l in (fens or []) if l.strip() and not l.lstrip().startswith("#")]
             if not lines:
                 raise ValueError("no FENs in the file")
+            # a public server (the Space) sets CHESSFORMER_MAX_SCAN so one visitor's file cannot stall it
+            n_in_file = len(lines)
+            max_scan = int(os.environ.get("CHESSFORMER_MAX_SCAN") or n_in_file)
+            lines = lines[:max_scan]
             for i, line in enumerate(lines, 1):
                 try:
                     chess.Board(line)
                 except ValueError:
                     raise ValueError(f"line {i} is not a FEN: {line[:60]}") from None
             boards = load_positions(lines)
-            return boards, f"{len(boards):,} positions from the file"
+            if len(boards) < n_in_file:
+                return boards, f"the first {len(boards):,} of {n_in_file:,} positions from the file"
+            else:
+                return boards, f"{len(boards):,} positions from the file"
         if pool == "game":
             game = self._game()
             root, boards = game.root(), []
