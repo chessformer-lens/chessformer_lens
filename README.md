@@ -18,7 +18,7 @@ Created by [David Litman](https://davidlitman.com).
 ---
 
 **Paper:** [All Strong Chess AIs Are Alike: Evidence for the Platonic Representation Hypothesis
-](https://arXiv:2612.09309) (Litman & Sejnowski). Most figures and the analysis in our paper was made with this library. 
+](https://arxiv.org/html/2612.09309) (Litman & Sejnowski). Most figures and the analysis in our paper was made with this library. 
 
 ---
 
