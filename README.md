@@ -10,7 +10,7 @@ Created by [David Litman](https://davidlitman.com).
 
 <br>
 
-<a href="https://chessformer-lens.github.io/"><img src="https://img.shields.io/badge/Try%20it%20Now!-482878?style=flat" height="44" alt="Try it Now!"></a>
+<a href="https://chessformer-lens.github.io/"><img src="https://img.shields.io/badge/Try%20it%20Now!-482878?style=flat" height="80" alt="Try it Now!"></a>
 
 ---
 
