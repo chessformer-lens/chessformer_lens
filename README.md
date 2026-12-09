@@ -10,8 +10,7 @@ Created by [David Litman](https://davidlitman.com).
 
 <br>
 
-[![Try it now →](https://img.shields.io/badge/Try%20it%20in%20your%20browser%20%E2%86%92-482878?style=flat)](https://chessformer-lens.github.io/)
-&nbsp; No install, best on a computer.
+<a href="https://chessformer-lens.github.io/"><img src="https://img.shields.io/badge/Try%20it%20Now!-482878?style=flat" height="36" alt="Try it Now!"></a>
 
 ---
 
