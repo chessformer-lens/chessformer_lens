@@ -76,10 +76,10 @@ def test_a_demo_opens_with_its_heads_steered(no_env_model):
     if battery.bt4_weights() is None:
         pytest.skip("BT4 weights not found")
     from chessformer_lens.engine import LeelaEngine
-    api = LensApi(engine=LeelaEngine("bt4", checkpoint_path=battery.bt4_weights()), demo="bt4-bishop-blind")
+    api = LensApi(engine=LeelaEngine("bt4", checkpoint_path=battery.bt4_weights()), demo="bt4-diagonal-blind")
     api.human_both = True
     info = api.info()
-    assert info["alias"] == "Leela BT4, bishop-blind" and len(info["steer"]) == 24
+    assert info["alias"] == "Leela BT4, diagonal-blind" and len(info["steer"]) == 24
     assert api.steer(0, info["steer"], 0.0)["n"] == 24
 
 

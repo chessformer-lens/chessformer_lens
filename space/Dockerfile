@@ -18,7 +18,7 @@ ARG REF=main
 RUN pip install --no-cache-dir --no-deps https://github.com/chessformer-lens/chessformer_lens/archive/${REF}.zip
 
 # the model this Space serves: its variable MODEL, which Hugging Face passes in as a build argument.
-# Any alias or demo from `chessformer_lens --list` (t82, searchless-9m, bt4-bishop-blind, ...)
+# Any alias or demo from `chessformer_lens --list` (t82, searchless-9m, bt4-diagonal-blind, ...)
 ARG MODEL=maia3-5m
 ENV MODEL=${MODEL}
 

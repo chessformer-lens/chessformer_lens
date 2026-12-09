@@ -71,7 +71,7 @@ The drawer's second tab. Pick a pool — the 1,000 ordinary positions bundled wi
 **Steer a circuit**
 Shift+click heads in the causal-heads grid and rows in the causal-neurons list (or turn on `Pick for steering` in the drawer and click them) to build a steer set; it appears in the header bar with one strength slider (×0 removes every picked write, ×2 doubles it, ×−1 flips it). 
 
-Two demos open Leela BT4 with a steer set already in place. `Leela BT4, bishop-blind` removes the 24 heads that attend most along diagonals, and it starts walking pieces into bishops (and into the queen's diagonals) while still seeing knights and pawns. `Leela BT4, knight-blind` removes the 24 knight-jump heads, with the opposite effect. Pick them in the model picker or launch `chessformer_lens bt4-bishop-blind`; `Clear` gives you the full model back.
+Two demos open Leela BT4 with a steer set already in place. `Leela BT4, diagonal-blind` removes the 24 heads that attend most along diagonals, and it starts walking pieces into bishops (and into the queen's diagonals) while still seeing knights and pawns. `Leela BT4, knight-blind` removes the 24 knight-jump heads, with the opposite effect. Pick them in the model picker or launch `chessformer_lens bt4-diagonal-blind`; `Clear` gives you the full model back.
 
 **Search (Leela)**
 

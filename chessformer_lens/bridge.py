@@ -53,8 +53,8 @@ PIECE_CYCLE = ["P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k"]
 # bar shows them, Clear brings them back). The 24 heads that attend most along diagonals, or
 # along knight jumps, measured once over 24 of the bundled ordinary positions.
 DEMOS = {}
-DEMOS["bt4-bishop-blind"] = {
-    "base": "bt4", "name": "Leela BT4, bishop-blind",
+DEMOS["bt4-diagonal-blind"] = {
+    "base": "bt4", "name": "Leela BT4, diagonal-blind",
     "note": "BT4 without its 24 diagonal heads: it walks pieces into bishops",
     "heads": [[3, 20], [2, 14], [2, 27], [3, 1], [7, 13], [14, 5], [8, 27], [1, 16], [9, 27], [0, 16], [3, 16], [3, 21],
               [1, 18], [0, 7], [7, 28], [4, 23], [8, 18], [2, 8], [4, 2], [14, 22], [5, 6], [10, 28], [1, 0], [4, 15]]}

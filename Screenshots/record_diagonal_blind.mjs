@@ -1,7 +1,7 @@
-// Records bishop_blind.gif from the real app: Leela BT4 without its 24 diagonal heads (the bishop-blind demo).
+// Records diagonal_blind.gif from the real app: Leela BT4 without its 24 diagonal heads (the diagonal-blind demo).
 // Normal Leela would take the e3 bishop with check; the blind one grabs a knight the d3 bishop defends and loses its queen.
 //
-//     node Screenshots/record_bishop_blind.mjs     (from the repo root)
+//     node Screenshots/record_diagonal_blind.mjs     (from the repo root)
 //
 // Needs Node 22+, Google Chrome, ffmpeg and the Leela BT4 weights. Written with Claude.
 import { spawn, execFileSync } from 'node:child_process';
@@ -19,7 +19,7 @@ const APP_PORT = 8797, CHROME_PORT = 9397;
 const work = mkdtempSync(join(tmpdir(), 'demo-'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const app = spawn('python3', ['-m', 'chessformer_lens.app', 'bt4-bishop-blind', '--web', '--no-browser', '--port', APP_PORT], { cwd: REPO, stdio: 'ignore' });
+const app = spawn('python3', ['-m', 'chessformer_lens.app', 'bt4-diagonal-blind', '--web', '--no-browser', '--port', APP_PORT], { cwd: REPO, stdio: 'ignore' });
 const chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', `--user-data-dir=${join(work, 'profile')}`,
   `--window-size=${WIDTH},${HEIGHT}`, `--remote-debugging-port=${CHROME_PORT}`, 'about:blank'], { stdio: 'ignore' });
 
@@ -102,7 +102,7 @@ await sleep(800);
 let [x, y] = await centerOf(el('#steerchips .chip'));
 await glide(x, y);
 await sleep(2200);
-// the policy: blue is normal Leela, red is bishop-blind Leela
+// the policy: blue is normal Leela, red is diagonal-blind Leela
 [x, y] = await centerOf(el('#policy .prow[data-uci="c5e3"]'));
 await glide(x, y);
 await sleep(1300);
@@ -135,7 +135,7 @@ frames.forEach(([name, t], i) => {
   list += `file '${name}'\nduration ${((next - t) / 1000).toFixed(3)}\n`;
 });
 writeFileSync(join(work, 'list.txt'), list);
-const gif = process.env.OUT || join(REPO, 'Screenshots', 'bishop_blind.gif');
+const gif = process.env.OUT || join(REPO, 'Screenshots', 'diagonal_blind.gif');
 execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', join(work, 'list.txt'), '-vf',
   `setpts=PTS/${SPEED},fps=15,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`,
   gif]);

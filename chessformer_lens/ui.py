@@ -459,7 +459,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
     <span class="note" id="steernote"></span>
   </div>
   <nav class="hbtns">
-    <a href="https://arxiv.org/abs/2609.23917" target="_blank" rel="noopener">Paper</a>
+    <a href="https://arxiv.org/abs/2612.09309" target="_blank" rel="noopener">Paper</a>
     <a href="https://github.com/chessformer-lens/chessformer_lens" target="_blank" rel="noopener">GitHub</a>
     <button id="guidebtn" title="how to use the app">Guide</button>
     <button id="lightbtn" title="switch between the light and the dark theme">Light</button>
