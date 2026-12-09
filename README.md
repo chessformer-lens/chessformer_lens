@@ -8,10 +8,10 @@ Created by [David Litman](https://davidlitman.com).
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/chessformer-lens/chessformer_lens/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21877655.svg)](https://doi.org/10.5281/zenodo.21877655)
 
-[![Try the app in your browser](https://img.shields.io/badge/Try%20the%20app-in%20your%20browser%20%E2%86%92-482878?style=for-the-badge)](https://chessformer-lens.github.io/)
+<br>
 
-![The app: analyzing the Opera Game queen sacrifice, opening and steering the head that carries it, then playing the mate](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/demo.gif)
-*Maia-3 at rating 2400 finds the famous Opera Game queen sacrifice: Qb8+. Steering just one of its 128 attention heads, L2H15, makes it miss the move.*
+[![Try it now →](https://img.shields.io/badge/Try%20it%20in%20your%20browser%20%E2%86%92-482878?style=flat)](https://chessformer-lens.github.io/)
+&nbsp; No install, best on a computer.
 
 ---
 
