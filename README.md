@@ -1,6 +1,6 @@
 # ChessformerLens
 
-**A library and app for mechanistic interpretability of transformer-based chess models.**
+#### A Library for Mechanistic Interpretability of Transformer-Based Chess Models. 
 Created by [David Litman](https://davidlitman.com).
 
 [![PyPI](https://img.shields.io/pypi/v/chessformer_lens)](https://pypi.org/project/chessformer_lens/)
@@ -8,9 +8,12 @@ Created by [David Litman](https://davidlitman.com).
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/chessformer-lens/chessformer_lens/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21877655.svg)](https://doi.org/10.5281/zenodo.21877655)
 
-<br>
+#### **Try the app now!**: [https://chessformer-lens.github.io/](https://chessformer-lens.github.io/)
 
-<a href="https://chessformer-lens.github.io/"><img src="https://img.shields.io/badge/Try%20it%20Now!-482878?style=flat" height="80" alt="Try it Now!"></a>
+
+
+![The app: analyzing the Opera Game queen sacrifice, opening and steering the head that carries it, then playing the mate](https://raw.githubusercontent.com/chessformer-lens/chessformer_lens/main/Screenshots/demo.gif)
+*Maia-3 at rating 2400 finds the famous Opera Game queen sacrifice: Qb8+. Steering just one of its 128 attention heads, L2H15, makes it miss the move.*
 
 ---
 
