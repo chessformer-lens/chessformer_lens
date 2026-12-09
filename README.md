@@ -8,7 +8,7 @@ Created by [David Litman](https://davidlitman.com).
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/chessformer-lens/chessformer_lens/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21877655.svg)](https://doi.org/10.5281/zenodo.21877655)
 
-#### **Try the app now!: [https://chessformer-lens.github.io/](https://chessformer-lens.github.io/)
+#### **Try the app now!**: [https://chessformer-lens.github.io/](https://chessformer-lens.github.io/)
 
 
 
