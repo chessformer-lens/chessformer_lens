@@ -8,7 +8,7 @@ Created by [David Litman](https://davidlitman.com).
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/chessformer-lens/chessformer_lens/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21877655.svg)](https://doi.org/10.5281/zenodo.21877655)
 
-#### **Try the app in your browser, no install needed →** <a href="https://colab.research.google.com/github/chessformer-lens/chessformer_lens/blob/main/notebooks/app_quickstart.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab" width="160"></a>
+#### **Try the app now!: [https://chessformer-lens.github.io/](https://chessformer-lens.github.io/)
 
 
 
