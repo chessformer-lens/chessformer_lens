@@ -89,17 +89,11 @@ click — its logit through depth, the heads that carry it, and the neurons that
 
 
 ```bash
-#Various ways to launch, note that higher parameter models have 16 and 32 heads per layer, and 512 and 1024 dim of the model (d_model):
+#Various ways to launch, note that higher parameter models take longer to load and work with
 chessformer_lens                    # no model named: opens a model picker
 chessformer_lens --list             # print every engine and its aliases
-chessformer_lens 23m               
-chessformer_lens --model maia3-79m 
-CHESSFORMER_MODEL=5m chessformer_lens
-chessformer_lens bt4                # Leela Chess Zero BT4 — see above   
-chessformer_lens searchless-9m      # DeepMind's searchless chess, 9M (also 136m, 270m)
-chessformer_lens --web              # the same app in your web browser
-chessformer_lens maia3-5m --simple  # load app in simple mode; no interpretability
-chessformer_lens bt4-diagonal-blind   # Leela without its 24 diagonal heads: it walks pieces into bishops (also bt4-knight-blind)
+chessformer_lens bt4                # Example: Leela Chess Zero BT4 — see above   
+chessformer_lens maia3-5m --simple  # load maia-3, 5m parameters, in app in simple mode; no interpretability
 ```
 
 
@@ -148,13 +142,6 @@ Feedback and bug reports are welcome as GitHub issues or by email (see [my perso
 If ChessformerLens contributes to published work, please cite the paper and the software:
 
 ```bibtex
-@article{litman2026depth,
-  title   = {Increasing Skill Level Recruits Deeper Attention Layers in a Frozen Chess Transformer},
-  author  = {Litman, David},
-  journal = {arXiv preprint arXiv:2609.23917},
-  year    = {2026}
-}
-
 @software{litman2026chessformerlens,
   title  = {ChessformerLens: an interpretability lens for square-token chess transformers},
   author = {Litman, David},
